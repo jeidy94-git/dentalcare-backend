@@ -15,19 +15,19 @@
 
 ## Fase 1: Base (bloquea todas las historias)
 
-- [ ] T001 Crear la tabla `TRATAMIENTO` en `schema.sql` según data-model.md (CHECK de precio ≥ 1000 y de duración 15–240, UNIQUE de nombre, índice `(estado, nombre)`) e incluirla en el `DROP` · `schema.sql` · R-01, RN-12
-- [ ] T002 Actualizar la semilla · `seed.sql` · R-01, R-05
+- [X] T001 Crear la tabla `TRATAMIENTO` en `schema.sql` según data-model.md (CHECK de precio ≥ 1000 y de duración 15–240, UNIQUE de nombre, índice `(estado, nombre)`) e incluirla en el `DROP` · `schema.sql` · R-01, RN-12
+- [X] T002 Actualizar la semilla · `seed.sql` · R-01, R-05
   - 6 tratamientos (1 inactivo).
   - RECEPCIONISTA recibe `tratamientos.ver`.
-- [ ] T003 [P] Registrar en `CAMBIOS.md` TRATAMIENTO (reemplaza SERVICIO de la v2, sin `codigo_servicio`), la semilla y el permiso de recepción · `CAMBIOS.md`
-- [ ] T004 [P] Pruebas unitarias de la fábrica de verificadores · `BACKEND/tests/unit/registro-verificadores.test.js` · R-03
+- [X] T003 [P] Registrar en `CAMBIOS.md` TRATAMIENTO (reemplaza SERVICIO de la v2, sin `codigo_servicio`), la semilla y el permiso de recepción · `CAMBIOS.md`
+- [X] T004 [P] Pruebas unitarias de la fábrica de verificadores · `BACKEND/tests/unit/registro-verificadores.test.js` · R-03
   - Registros independientes entre sí.
   - Sin verificadores → `[]`.
   - Tipo duplicado → error.
   - Solo devuelve los tipos con resultados.
-- [ ] T005 Extraer `utils/registro-verificadores.js` y hacer que `pendientes.service` la use sin cambiar su API: `pendientes.service.test.js` debe seguir en verde · `BACKEND/src/utils/registro-verificadores.js`, `BACKEND/src/services/pendientes.service.js` · R-03
-- [ ] T006 [P] Agregar al `Validador` la regla `precio(campo, valor, { min, max })`: número finito con hasta 2 decimales, que rechaza textos y notación exponencial · `BACKEND/src/utils/validacion.js` · R-02
-- [ ] T007 [P] Crear `tratamiento.model.js` · `BACKEND/src/models/tratamiento.model.js` · R-01, R-07
+- [X] T005 Extraer `utils/registro-verificadores.js` y hacer que `pendientes.service` la use sin cambiar su API: `pendientes.service.test.js` debe seguir en verde · `BACKEND/src/utils/registro-verificadores.js`, `BACKEND/src/services/pendientes.service.js` · R-03
+- [X] T006 [P] Agregar al `Validador` la regla `precio(campo, valor, { min, max })`: número finito con hasta 2 decimales, que rechaza textos y notación exponencial · `BACKEND/src/utils/validacion.js` · R-02
+- [X] T007 [P] Crear `tratamiento.model.js` · `BACKEND/src/models/tratamiento.model.js` · R-01, R-07
   - `listar` y `contar` (filtros `q`, `estado`, `precioMin`, `precioMax`).
   - `buscarPorId`.
   - `buscarPorNombre(nombre, excluirId)`.
@@ -36,7 +36,7 @@
   - `cambiarEstado`.
   - `eliminar`.
   - El precio sale como `Number`.
-- [ ] T008 Crear el esqueleto de `tratamiento.service.js` (`obtenerPorId` → 404, registro `usos`) y `tratamiento.routes.js` con `autenticar`, montado en `/tratamientos` · `BACKEND/src/services/tratamiento.service.js`, `BACKEND/src/routes/tratamiento.routes.js`, `BACKEND/src/routes/index.js`
+- [X] T008 Crear el esqueleto de `tratamiento.service.js` (`obtenerPorId` → 404, registro `usos`) y `tratamiento.routes.js` con `autenticar`, montado en `/tratamientos` · `BACKEND/src/services/tratamiento.service.js`, `BACKEND/src/routes/tratamiento.routes.js`, `BACKEND/src/routes/index.js`
 
 **Punto de control**: `npm test` y `npm run test:postman` en verde.
 

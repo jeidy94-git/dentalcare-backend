@@ -20,6 +20,9 @@ Entregable C9. Cada cambio en `schema.sql` o `seed.sql` se documenta aquí **en 
 | 2026-11-28 | `feature/003-gestion-acceso` | TOKEN_RECUPERACION | **Nueva** (equivale a PASSWORD_RESET de la v2, renombrada como la entidad de la spec): `token_hash` CHAR(64) UNIQUE (SHA-256; el token en claro no se guarda), `expira_en` (+1 h), `usado_en` (uso único). | RN-06, FR-008, research R-05 |
 | 2026-11-28 | `feature/003-gestion-acceso` | LOG_AUDITORIA | **Nueva** (rediseño de la v2): `correo` intentado, `accion`, `entidad`/`id_entidad`, `detalle`, `ip`, `created_at` DATETIME(3); índice (`correo`, `accion`, `created_at`) para el bloqueo de intentos; FK a USUARIO con ON DELETE SET NULL. Solo se inserta. | FR-003, RNF-SEG-05, research R-02/R-03 |
 | 2026-11-28 | `feature/003-gestion-acceso` | USUARIO (semilla) | Se regeneran los hashes de los usuarios 2, 3, 4, 16 y 17 con contraseñas de demo documentadas (`Recepcion2026*`, `Especialista2026*`, `Paciente2026*`); las de la v1 no estaban documentadas. El administrador conserva `Admin2026*`. | research R-10 |
+| 2026-11-28 | `feature/007-tratamientos` | TRATAMIENTO | **Nueva** (reemplaza SERVICIO de la v2, decisión del PO): `nombre_servicio` → **`nombre`** VARCHAR(40) UNIQUE; `descripcion` TEXT → **VARCHAR(120)**; `precio_base` → **`precio`** DECIMAL(12,2) con CHECK **≥ 1000** (antes ≥ 0); nueva **`duracion_min`** SMALLINT (15–240, por defecto 30); `created_at`/`updated_at` DATETIME(3). **Se descarta `codigo_servicio`** (no está en la spec). | RN-12, FR-001, research R-01 |
+| 2026-11-28 | `feature/007-tratamientos` | TRATAMIENTO (semilla) | Los 5 servicios de la v2 (nombres normalizados y duraciones de demostración) + «Blanqueamiento en consultorio» INACTIVO para la demo de HU-52/HU-54. | Constitución VI |
+| 2026-11-28 | `feature/007-tratamientos` | ROL_PERMISO (semilla) | RECEPCIONISTA recibe `tratamientos.ver` (HU-54 y HU-55 la nombran como actor). | research R-05 |
 
 ## Formato de cada entrada
 
