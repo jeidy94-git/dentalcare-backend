@@ -83,3 +83,72 @@ describe('US8 · GET /permisos y PUT /roles/:id/permisos (HU-08)', () => {
         esperarError(await request(app).get('/api/v1/permisos').set(...PACIENTE), 403, 'SIN_PERMISO');
     });
 });
+
+// ---------------------------------------------------------------- US9 · HU-09
+describe('US9 · DELETE /roles/:id/permisos/:idPermiso (HU-09)', () => {
+    beforeAll(recrearBaseDePruebas);
+
+    const retirar = (idRol, idPermiso) =>
+        request(app).delete(`/api/v1/roles/${idRol}/permisos/${idPermiso}`).set(...ADMIN);
+
+    test('HU-09 esc.1 / FR-016: el usuario del rol pierde la función en su siguiente petición', async () => {
+        const RECEPCION = bearer(USUARIOS.RECEPCIONISTA);
+        const actuales = (await request(app).get('/api/v1/roles/2/permisos').set(...ADMIN)).body.data;
+        const ids = actuales.flatMap((g) => g.permisos.map((p) => p.idPermiso));
+        // Se le concede roles.ver (id 1) a RECEPCIONISTA y se comprueba que lo usa.
+        await request(app).put('/api/v1/roles/2/permisos').set(...ADMIN).send({ permisos: [...ids, 1] });
+        expect((await request(app).get('/api/v1/permisos').set(...RECEPCION)).status).toBe(200);
+
+        const res = await retirar(2, 1);
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ ok: true, data: { eliminado: true }, meta: null, error: null });
+        esperarError(await request(app).get('/api/v1/permisos').set(...RECEPCION), 403, 'SIN_PERMISO');
+    });
+
+    test('HU-09 esc.2 / RN-02 / FR-017: retirar el último permiso -> 409 ULTIMO_PERMISO', async () => {
+        expect((await retirar(AUXILIAR, 31)).status).toBe(200); // queda solo pacientes.ver
+        esperarError(await retirar(AUXILIAR, 21), 409, 'ULTIMO_PERMISO');
+    });
+
+    test('permiso no asignado -> 404 PERMISO_NO_ASIGNADO', async () => {
+        esperarError(await retirar(AUXILIAR, 40), 404, 'PERMISO_NO_ASIGNADO');
+    });
+
+    test('RN-04 / FR-019: retirar roles.ver del ADMINISTRADOR -> 409 PERMISO_PROTEGIDO', async () => {
+        esperarError(await retirar(1, 1), 409, 'PERMISO_PROTEGIDO');
+    });
+
+    test(':idPermiso no numérico -> 422', async () => {
+        const res = await retirar(AUXILIAR, 'abc');
+        esperarError(res, 422, 'VALIDACION');
+        expect(res.body.error.details).toHaveProperty('idPermiso');
+    });
+});
+
+// ---------------------------------------------------------------- US10 · HU-10
+describe('US10 · GET /roles/:id/permisos (HU-10)', () => {
+    beforeAll(recrearBaseDePruebas);
+
+    test('HU-10 esc.1 / FR-018: permisos del rol con su módulo, acción y nombre', async () => {
+        const res = await request(app).get('/api/v1/roles/3/permisos').set(...ADMIN);
+        expect(res.status).toBe(200);
+        esperarContratoC3(res.body);
+        expect(res.body.data.map((g) => g.modulo)).toEqual(['citas', 'historia-clinica', 'horarios']);
+        expect(nombresDe(res.body.data)).toEqual([
+            'citas.cambiar_estado',
+            'citas.crear',
+            'citas.ver',
+            'historia-clinica.crear',
+            'historia-clinica.ver',
+            'horarios.crear',
+            'horarios.ver',
+        ]);
+        expect(res.body.data[0].permisos[0]).toEqual(
+            expect.objectContaining({ idPermiso: 31, accion: 'ver', nombre: 'citas.ver' })
+        );
+    });
+
+    test('rol inexistente -> 404', async () => {
+        esperarError(await request(app).get('/api/v1/roles/999/permisos').set(...ADMIN), 404, 'ROL_NO_EXISTE');
+    });
+});

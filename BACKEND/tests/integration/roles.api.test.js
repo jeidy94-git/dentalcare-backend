@@ -202,3 +202,144 @@ describe('US6 · PATCH /roles/:id/estado (HU-06)', () => {
         esperarError(await api.patch(`/roles/${AUXILIAR}/estado`, { estado: 'INACTIVO' }, PACIENTE), 403, 'SIN_PERMISO');
     });
 });
+
+// ---------------------------------------------------------------- US3 · HU-03
+describe('US3 · GET /roles (HU-03)', () => {
+    beforeAll(recrearBaseDePruebas);
+
+    test('HU-03 esc.1 / FR-006: tabla con nombre, estado y total de usuarios, paginada', async () => {
+        const res = await api.get('/roles');
+        expect(res.status).toBe(200);
+        esperarContratoC3(res.body);
+        expect(res.body.meta).toEqual({ page: 1, limit: 10, total: 5 });
+        expect(res.body.data.map((r) => r.nombreRol)).toEqual([
+            'ADMINISTRADOR',
+            'AUXILIAR',
+            'ESPECIALISTA',
+            'PACIENTE',
+            'RECEPCIONISTA',
+        ]);
+        expect(res.body.data.find((r) => r.nombreRol === 'PACIENTE')).toMatchObject({
+            estado: 'ACTIVO',
+            esBase: true,
+            totalUsuarios: 2,
+        });
+    });
+
+    test('FR-006: page y limit (máximo 100)', async () => {
+        const pagina2 = await api.get('/roles?page=2&limit=2');
+        expect(pagina2.body.meta).toEqual({ page: 2, limit: 2, total: 5 });
+        expect(pagina2.body.data.map((r) => r.nombreRol)).toEqual(['ESPECIALISTA', 'PACIENTE']);
+        expect((await api.get('/roles?limit=500')).body.meta.limit).toBe(100);
+    });
+
+    test('HU-03 esc.1: los inactivos aparecen con su estado para diferenciarlos', async () => {
+        await db.ejecutarConsulta("UPDATE ROL SET estado = 'INACTIVO' WHERE id_rol = ?", [AUXILIAR]);
+        const res = await api.get('/roles');
+        expect(res.body.data.find((r) => r.idRol === AUXILIAR).estado).toBe('INACTIVO');
+    });
+});
+
+// ---------------------------------------------------------------- US5 · HU-05
+describe('US5 · GET /roles?q&estado (HU-05)', () => {
+    beforeAll(recrearBaseDePruebas);
+
+    test('HU-05 esc.1 / FR-008: buscar «aux» entre los activos devuelve solo AUXILIAR', async () => {
+        const res = await api.get('/roles?q=aux&estado=activo');
+        expect(res.status).toBe(200);
+        expect(res.body.data.map((r) => r.nombreRol)).toEqual(['AUXILIAR']);
+        expect(res.body.meta.total).toBe(1);
+    });
+
+    test('HU-05 esc.2: sin coincidencias -> 200 con data vacía y total 0', async () => {
+        const res = await api.get('/roles?q=zzz');
+        expect(res.status).toBe(200);
+        esperarContratoC3(res.body);
+        expect(res.body.data).toEqual([]);
+        expect(res.body.meta.total).toBe(0);
+    });
+
+    test('FR-008: los comodines de LIKE se buscan literalmente', async () => {
+        expect((await api.get('/roles?q=%25')).body.meta.total).toBe(0);
+        expect((await api.get('/roles?q=_')).body.meta.total).toBe(0);
+    });
+
+    test('FR-008: estado inválido -> 422', async () => {
+        esperarError(await api.get('/roles?estado=borrado'), 422, 'VALIDACION');
+    });
+});
+
+// ---------------------------------------------------------------- US4 · HU-04
+describe('US4 · GET /roles/:id (HU-04)', () => {
+    beforeAll(recrearBaseDePruebas);
+
+    test('HU-04 esc.1 / FR-007: detalle con usuarios asociados y módulos con sus permisos', async () => {
+        const res = await api.get('/roles/4');
+        expect(res.status).toBe(200);
+        expect(res.body.data).toMatchObject({ nombreRol: 'PACIENTE', totalUsuariosActivos: 2 });
+        expect(res.body.data.usuarios.map((u) => u.email)).toEqual([
+            'andres.galvis@gmail.com',
+            'carolina.villa@hotmail.com',
+        ]);
+        expect(res.body.data.modulos).toEqual([
+            {
+                modulo: 'citas',
+                permisos: ['ver', 'crear', 'cambiar_estado'].map((accion) =>
+                    expect.objectContaining({ accion, nombre: `citas.${accion}` })
+                ),
+            },
+        ]);
+        expect(res.body.data.usuarios[0]).not.toHaveProperty('passwordHash');
+    });
+
+    test('HU-04 esc.2: id inexistente -> 404 «Rol no encontrado»', async () => {
+        const res = await api.get('/roles/999');
+        esperarError(res, 404, 'ROL_NO_EXISTE');
+        expect(res.body.error.message).toBe('Rol no encontrado');
+    });
+
+    test('FR-007: :id no numérico -> 422 con details.id', async () => {
+        for (const id of ['abc', '0', '-1', '1.5']) {
+            const res = await api.get(`/roles/${id}`);
+            esperarError(res, 422, 'VALIDACION');
+            expect(res.body.error.details).toHaveProperty('id');
+        }
+    });
+});
+
+// ---------------------------------------------------------------- US7 · HU-07
+describe('US7 · DELETE /roles/:id (HU-07)', () => {
+    beforeAll(recrearBaseDePruebas);
+
+    test('HU-07 esc.1 / FR-012: un rol sin usuarios se elimina -> 200 { eliminado: true }', async () => {
+        const res = await api.delete(`/roles/${AUXILIAR}`);
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ ok: true, data: { eliminado: true }, meta: null, error: null });
+
+        const lista = await api.get('/roles');
+        expect(lista.body.data.map((r) => r.nombreRol)).not.toContain('AUXILIAR');
+        expect(await db.ejecutarConsulta('SELECT * FROM ROL_PERMISO WHERE id_rol = ?', [AUXILIAR])).toEqual([]);
+    });
+
+    test('HU-07 esc.2 / RN-03: un rol con usuarios (aunque estén inactivos) -> 409 ROL_CON_USUARIOS', async () => {
+        const creado = await api.post('/roles', { nombreRol: 'Temporal', permisos: [31] });
+        const idRol = creado.body.data.idRol;
+        await db.ejecutarConsulta(
+            `INSERT INTO USUARIO (id_rol, email, password_hash, estado)
+             SELECT ?, 'temporal@dentalcare.com', password_hash, 'INACTIVO' FROM USUARIO WHERE id_usuario = 1`,
+            [idRol]
+        );
+        const res = await api.delete(`/roles/${idRol}`);
+        esperarError(res, 409, 'ROL_CON_USUARIOS');
+        expect(res.body.error.details).toEqual({ totalUsuarios: 1 });
+    });
+
+    test('HU-07 esc.3 / RN-01: un rol base -> 409 ROL_BASE', async () => {
+        esperarError(await api.delete('/roles/1'), 409, 'ROL_BASE');
+    });
+
+    test('rol inexistente -> 404; SC-002: un paciente sin roles.eliminar -> 403', async () => {
+        esperarError(await api.delete('/roles/999'), 404, 'ROL_NO_EXISTE');
+        esperarError(await api.delete('/roles/3', PACIENTE), 403, 'SIN_PERMISO');
+    });
+});

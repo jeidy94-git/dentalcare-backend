@@ -16,6 +16,12 @@ function leerId(valor, campo = 'id') {
 
 const cuerpo = (req) => req.body ?? {};
 
+/** GET /roles?page&limit&q&estado (HU-03, HU-05) */
+async function listar(req, res) {
+    const { data, meta } = await rolService.listar(req.query);
+    responder(res, data, { meta });
+}
+
 /** GET /roles/:id (HU-02 esc. 1, HU-04) */
 async function obtener(req, res) {
     responder(res, await rolService.obtenerDetalle(leerId(req.params.id)));
@@ -41,4 +47,32 @@ async function reemplazarPermisos(req, res) {
     responder(res, await rolService.reemplazarPermisos(leerId(req.params.id), cuerpo(req)));
 }
 
-module.exports = { leerId, obtener, crear, actualizar, cambiarEstado, reemplazarPermisos };
+/** DELETE /roles/:id (HU-07) -> 200 { eliminado: true } (constitución v1.0.1) */
+async function eliminar(req, res) {
+    responder(res, await rolService.eliminar(leerId(req.params.id)));
+}
+
+/** GET /roles/:id/permisos (HU-10) */
+async function listarPermisos(req, res) {
+    responder(res, await rolService.listarPermisos(leerId(req.params.id)));
+}
+
+/** DELETE /roles/:id/permisos/:idPermiso (HU-09) -> 200 { eliminado: true } */
+async function quitarPermiso(req, res) {
+    const idRol = leerId(req.params.id);
+    const idPermiso = leerId(req.params.idPermiso, 'idPermiso');
+    responder(res, await rolService.quitarPermiso(idRol, idPermiso));
+}
+
+module.exports = {
+    leerId,
+    listar,
+    obtener,
+    crear,
+    actualizar,
+    cambiarEstado,
+    eliminar,
+    listarPermisos,
+    reemplazarPermisos,
+    quitarPermiso,
+};

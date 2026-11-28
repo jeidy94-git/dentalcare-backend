@@ -16,7 +16,7 @@ const rolModel = require('../models/rol.model');
 const permisoModel = require('../models/permiso.model');
 const { agruparPorModulo } = require('./permiso.service');
 const ErrorNegocio = require('../utils/ErrorNegocio');
-const { Validador, limpio } = require('../utils/validacion');
+const { Validador, paginar, limpio } = require('../utils/validacion');
 
 const ROLES_BASE = ['ADMINISTRADOR', 'RECEPCIONISTA', 'ESPECIALISTA', 'PACIENTE'];
 const ESTADOS = ['ACTIVO', 'INACTIVO'];
@@ -28,6 +28,23 @@ const mayusculas = (valor) => (valor === undefined || valor === null ? valor : S
 
 class RolService {
     // ------------------------------------------------------------------ consultas
+
+    /**
+     * Lista paginada y búsqueda de roles (HU-03, HU-05 · FR-006, FR-008).
+     * filtros: { q, estado, page, limit }; limit por defecto 10 y máximo 100.
+     */
+    async listar(filtros = {}) {
+        new Validador().enLista('estado', filtros.estado, ESTADOS, { obligatorio: false }).validar();
+        const { page, limit, offset } = paginar(filtros);
+        const textoQ = filtros.q === undefined || filtros.q === null ? '' : String(filtros.q).trim();
+        const criterios = { q: textoQ || undefined, estado: mayusculas(filtros.estado) || undefined };
+
+        const [data, total] = await Promise.all([
+            rolModel.listar({ ...criterios, limit, offset }),
+            rolModel.contar(criterios),
+        ]);
+        return { data, meta: { page, limit, total } };
+    }
 
     /** Rol por id o 404 «Rol no encontrado» (HU-04 esc. 2). */
     async obtenerPorId(idRol) {
@@ -178,6 +195,53 @@ class RolService {
         return this.listarPermisos(idRol);
     }
 
+    /**
+     * Elimina un rol que no es base y no tiene usuarios, ni activos ni inactivos (HU-07 · FR-012, FR-013).
+     * ROL_PERMISO se borra en cascada.
+     */
+    async eliminar(idRol) {
+        const actual = await this.obtenerPorId(idRol);
+        if (actual.esBase) {
+            throw new ErrorNegocio(409, 'ROL_BASE', 'No se puede eliminar un rol base');
+        }
+        const { total } = await rolModel.contarUsuarios(idRol);
+        if (total > 0) {
+            throw new ErrorNegocio(
+                409,
+                'ROL_CON_USUARIOS',
+                `El rol tiene ${total} usuario(s) asociado(s); reasígnelos antes de eliminarlo`,
+                { totalUsuarios: total }
+            );
+        }
+        await rolModel.eliminar(idRol);
+        return { eliminado: true };
+    }
+
+    /** Retira un permiso del rol, nunca el último ni uno protegido (HU-09 · FR-016, FR-017, RN-02, RN-04). */
+    async quitarPermiso(idRol, idPermiso) {
+        const actual = await this.obtenerPorId(idRol);
+        this.#exigirActivo(actual, 'No se pueden cambiar los permisos de un rol inactivo');
+
+        const permisos = await permisoModel.listarPorRol(idRol);
+        const permiso = permisos.find((p) => p.idPermiso === Number(idPermiso));
+        if (!permiso) {
+            throw new ErrorNegocio(404, 'PERMISO_NO_ASIGNADO', 'El rol no tiene ese permiso');
+        }
+        if (permisos.length === 1) this.#lanzarUltimoPermiso();
+        this.#verificarProtegidos(
+            actual,
+            permisos.filter((p) => p !== permiso)
+        );
+
+        await db.transaccion(async (tx) => {
+            await permisoModel.quitarDeRol(idRol, permiso.idPermiso, tx);
+            // Si otra petición simultánea retiró el resto, se revierte para no dejar el rol sin permisos.
+            if ((await permisoModel.contarDeRol(idRol, tx)) === 0) this.#lanzarUltimoPermiso();
+            await rolModel.tocar(idRol, null, tx);
+        });
+        return { eliminado: true };
+    }
+
     // ------------------------------------------------------------------ validaciones
 
     /** Lee la lista de ids de permiso; los errores van al validador (RN-02, FR-015). */
@@ -232,6 +296,10 @@ class RolService {
         if (rol.estado !== 'ACTIVO') {
             throw new ErrorNegocio(409, 'ROL_INACTIVO', mensaje);
         }
+    }
+
+    #lanzarUltimoPermiso() {
+        throw new ErrorNegocio(409, 'ULTIMO_PERMISO', 'Un rol debe tener al menos un permiso');
     }
 
     #lanzarDesactualizado() {

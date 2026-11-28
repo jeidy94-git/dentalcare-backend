@@ -250,3 +250,124 @@ describe('US8 · reemplazarPermisos (HU-08)', () => {
         expect(permisoModel.reemplazarDeRol).toHaveBeenCalledWith(1, [1, 2, 3, 4, 5, 31], TX);
     });
 });
+
+// ---------------------------------------------------------------- US3 / US5 · HU-03, HU-05
+describe('US3 / US5 · listar (HU-03, HU-05)', () => {
+    beforeEach(() => {
+        rolModel.listar.mockResolvedValue([unRol({ totalUsuarios: 0 })]);
+        rolModel.contar.mockResolvedValue(1);
+    });
+
+    test('FR-006: pagina con page/limit por defecto (1 y 10) y devuelve meta', async () => {
+        const r = await rolService.listar({});
+        expect(rolModel.listar).toHaveBeenCalledWith({ q: undefined, estado: undefined, limit: 10, offset: 0 });
+        expect(r.meta).toEqual({ page: 1, limit: 10, total: 1 });
+    });
+
+    test('FR-006: limit máximo 100', async () => {
+        const r = await rolService.listar({ page: '3', limit: '500' });
+        expect(r.meta).toMatchObject({ page: 3, limit: 100 });
+        expect(rolModel.listar).toHaveBeenCalledWith(expect.objectContaining({ limit: 100, offset: 200 }));
+    });
+
+    test('FR-008: q y estado (en minúsculas) llegan normalizados al modelo', async () => {
+        await rolService.listar({ q: ' aux ', estado: 'activo' });
+        expect(rolModel.listar).toHaveBeenCalledWith(expect.objectContaining({ q: 'aux', estado: 'ACTIVO' }));
+        expect(rolModel.contar).toHaveBeenCalledWith({ q: 'aux', estado: 'ACTIVO' });
+    });
+
+    test('FR-008: estado inválido -> 422', async () => {
+        await rechaza(rolService.listar({ estado: 'borrado' }), 422, 'VALIDACION');
+    });
+});
+
+// ---------------------------------------------------------------- US7 · HU-07
+describe('US7 · eliminar (HU-07)', () => {
+    test('HU-07 esc.1 / FR-012: un rol sin usuarios se elimina', async () => {
+        expect(await rolService.eliminar(5)).toEqual({ eliminado: true });
+        expect(rolModel.eliminar).toHaveBeenCalledWith(5);
+    });
+
+    test('HU-07 esc.2 / RN-03 / FR-013: con usuarios activos -> 409 ROL_CON_USUARIOS', async () => {
+        rolModel.contarUsuarios.mockResolvedValue({ total: 3, activos: 3 });
+        const error = await rolService.eliminar(5).catch((e) => e);
+        expect(error).toMatchObject({ status: 409, codigo: 'ROL_CON_USUARIOS', detalles: { totalUsuarios: 3 } });
+        expect(rolModel.eliminar).not.toHaveBeenCalled();
+    });
+
+    test('Aclaración PO: solo con usuarios inactivos también -> 409', async () => {
+        rolModel.contarUsuarios.mockResolvedValue({ total: 2, activos: 0 });
+        await rechaza(rolService.eliminar(5), 409, 'ROL_CON_USUARIOS');
+    });
+
+    test('HU-07 esc.3 / RN-01: un rol base -> 409 ROL_BASE', async () => {
+        rolModel.buscarPorId.mockResolvedValue(ADMIN);
+        await rechaza(rolService.eliminar(1), 409, 'ROL_BASE');
+        expect(rolModel.eliminar).not.toHaveBeenCalled();
+    });
+
+    test('rol inexistente -> 404', async () => {
+        rolModel.buscarPorId.mockResolvedValue(null);
+        await rechaza(rolService.eliminar(99), 404, 'ROL_NO_EXISTE');
+    });
+});
+
+// ---------------------------------------------------------------- US9 · HU-09
+describe('US9 · quitarPermiso (HU-09)', () => {
+    beforeEach(() => {
+        permisoModel.listarPorRol.mockResolvedValue([CITAS_VER, CITAS_CREAR]);
+    });
+
+    test('HU-09 esc.1 / FR-016: retira el permiso y actualiza la versión en una transacción', async () => {
+        expect(await rolService.quitarPermiso(5, 31)).toEqual({ eliminado: true });
+        expect(permisoModel.quitarDeRol).toHaveBeenCalledWith(5, 31, TX);
+        expect(rolModel.tocar).toHaveBeenCalledWith(5, null, TX);
+    });
+
+    test('HU-09 esc.2 / RN-02 / FR-017: el último permiso -> 409 ULTIMO_PERMISO', async () => {
+        permisoModel.listarPorRol.mockResolvedValue([CITAS_VER]);
+        await rechaza(rolService.quitarPermiso(5, 31), 409, 'ULTIMO_PERMISO');
+        expect(db.transaccion).not.toHaveBeenCalled();
+    });
+
+    test('RN-02: si una petición simultánea deja el rol sin permisos, se revierte -> 409', async () => {
+        permisoModel.contarDeRol.mockResolvedValue(0);
+        await rechaza(rolService.quitarPermiso(5, 31), 409, 'ULTIMO_PERMISO');
+    });
+
+    test('permiso no asignado -> 404 PERMISO_NO_ASIGNADO', async () => {
+        await rechaza(rolService.quitarPermiso(5, 40), 404, 'PERMISO_NO_ASIGNADO');
+    });
+
+    test('RN-04 / FR-019: retirar roles.ver del ADMINISTRADOR -> 409 PERMISO_PROTEGIDO', async () => {
+        rolModel.buscarPorId.mockResolvedValue(ADMIN);
+        permisoModel.listarPorRol.mockResolvedValue(CATALOGO);
+        await rechaza(rolService.quitarPermiso(1, 1), 409, 'PERMISO_PROTEGIDO');
+    });
+
+    test('RN-04: al ADMINISTRADOR sí se le puede retirar un permiso que no es roles.*', async () => {
+        rolModel.buscarPorId.mockResolvedValue(ADMIN);
+        permisoModel.listarPorRol.mockResolvedValue(CATALOGO);
+        expect(await rolService.quitarPermiso(1, 31)).toEqual({ eliminado: true });
+    });
+
+    test('rol inactivo -> 409 ROL_INACTIVO', async () => {
+        rolModel.buscarPorId.mockResolvedValue(unRol({ estado: 'INACTIVO' }));
+        await rechaza(rolService.quitarPermiso(5, 31), 409, 'ROL_INACTIVO');
+    });
+});
+
+// ---------------------------------------------------------------- US10 · HU-10
+describe('US10 · listarPermisos (HU-10)', () => {
+    test('FR-018: permisos del rol agrupados por módulo', async () => {
+        permisoModel.listarPorRol.mockResolvedValue([CITAS_VER, CITAS_CREAR]);
+        const grupos = await rolService.listarPermisos(5);
+        expect(grupos).toEqual([{ modulo: 'citas', permisos: expect.any(Array) }]);
+        expect(grupos[0].permisos).toHaveLength(2);
+    });
+
+    test('rol inexistente -> 404', async () => {
+        rolModel.buscarPorId.mockResolvedValue(null);
+        await rechaza(rolService.listarPermisos(99), 404, 'ROL_NO_EXISTE');
+    });
+});

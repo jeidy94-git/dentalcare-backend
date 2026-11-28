@@ -165,57 +165,57 @@
 
 ### US3: Listar roles (HU-03 · P2)
 
-- [ ] T035 [P] [US3] Pruebas de integración · `BACKEND/tests/integration/roles.api.test.js` · RF-ROL-06
+- [X] T035 [P] [US3] Pruebas de integración · `BACKEND/tests/integration/roles.api.test.js` · RF-ROL-06
   - Paginación `page`/`limit` (por defecto 10, máximo 100).
   - `meta.total`.
   - `totalUsuarios` y `estado` en cada fila.
-- [ ] T036 [US3] `rol.service.listar` + controlador + ruta `GET /` (`roles.ver`) · `BACKEND/src/services/rol.service.js`, `BACKEND/src/controllers/rol.controller.js`, `BACKEND/src/routes/rol.routes.js` · FR-006
+- [X] T036 [US3] `rol.service.listar` + controlador + ruta `GET /` (`roles.ver`) · `BACKEND/src/services/rol.service.js`, `BACKEND/src/controllers/rol.controller.js`, `BACKEND/src/routes/rol.routes.js` · FR-006
 
 ### US5: Buscar roles (HU-05 · P2)
 
-- [ ] T037 [P] [US5] Pruebas de integración · `BACKEND/tests/integration/roles.api.test.js` · RF-ROL-08
+- [X] T037 [P] [US5] Pruebas de integración · `BACKEND/tests/integration/roles.api.test.js` · RF-ROL-08
   - Escenario 1: `?q=aux&estado=activo` devuelve solo AUXILIAR.
   - Escenario 2: sin coincidencias → 200, `data: []` y `meta.total: 0`.
   - `estado` inválido → 422.
-- [ ] T038 [US5] Filtros `q` (escapando `%` y `_`) y `estado` en `rol.model.listar`/`contar` · `BACKEND/src/models/rol.model.js` · FR-008
+- [X] T038 [US5] Filtros `q` (escapando `%` y `_`) y `estado` en `rol.model.listar`/`contar` · `BACKEND/src/models/rol.model.js` · FR-008
 
 ### US4: Ver el detalle de un rol (HU-04 · P2)
 
-- [ ] T039 [P] [US4] Pruebas de integración · `BACKEND/tests/integration/roles.api.test.js` · RF-ROL-07
+- [X] T039 [P] [US4] Pruebas de integración · `BACKEND/tests/integration/roles.api.test.js` · RF-ROL-07
   - Escenario 1: detalle con `usuarios` y `modulos`.
   - Escenario 2: id inexistente → 404 `ROL_NO_EXISTE`.
   - `:id` no numérico → 422.
-- [ ] T040 [US4] Validar `:id` con `idPositivo` en todos los controladores de rol · `BACKEND/src/controllers/rol.controller.js` · FR-007
+- [X] T040 [US4] Validar `:id` con `idPositivo` en todos los controladores de rol · `BACKEND/src/controllers/rol.controller.js` · FR-007
 
 ### US7: Eliminar un rol (HU-07 · P2)
 
-- [ ] T041 [P] [US7] Pruebas unitarias de `eliminar` · `BACKEND/tests/unit/rol.service.test.js` · RF-ROL-12, RF-ROL-13
+- [X] T041 [P] [US7] Pruebas unitarias de `eliminar` · `BACKEND/tests/unit/rol.service.test.js` · RF-ROL-12, RF-ROL-13
   - Sin usuarios → ok.
   - Con usuarios activos → 409 `ROL_CON_USUARIOS`.
   - Solo con usuarios inactivos → 409 (aclaración del PO).
   - Rol base → 409 (RN-01, RN-03).
-- [ ] T042 [P] [US7] Pruebas de integración · `BACKEND/tests/integration/roles.api.test.js` · HU-07
+- [X] T042 [P] [US7] Pruebas de integración · `BACKEND/tests/integration/roles.api.test.js` · HU-07
   - Escenario 1: `DELETE /roles/5` → 200 `{ eliminado: true }` y desaparece del listado.
   - Escenario 2: 409.
   - Escenario 3: 409.
-- [ ] T043 [US7] `rol.service.eliminar` + controlador + ruta `DELETE /:id` (`roles.eliminar`) · `BACKEND/src/services/rol.service.js`, `BACKEND/src/controllers/rol.controller.js`, `BACKEND/src/routes/rol.routes.js` · FR-012, FR-013
+- [X] T043 [US7] `rol.service.eliminar` + controlador + ruta `DELETE /:id` (`roles.eliminar`) · `BACKEND/src/services/rol.service.js`, `BACKEND/src/controllers/rol.controller.js`, `BACKEND/src/routes/rol.routes.js` · FR-012, FR-013
 
 ### US9: Retirar un permiso de un rol (HU-09 · P2)
 
-- [ ] T044 [P] [US9] Pruebas unitarias de `quitarPermiso` · `BACKEND/tests/unit/rol.service.test.js` · RF-ROL-16, RF-ROL-17
+- [X] T044 [P] [US9] Pruebas unitarias de `quitarPermiso` · `BACKEND/tests/unit/rol.service.test.js` · RF-ROL-16, RF-ROL-17
   - Éxito.
   - Último permiso → 409 `ULTIMO_PERMISO` (RN-02, FR-017).
   - No asignado → 404 `PERMISO_NO_ASIGNADO`.
   - Retirar `roles.ver` del ADMINISTRADOR → 409 `PERMISO_PROTEGIDO` (RN-04, FR-019).
-- [ ] T045 [P] [US9] Pruebas de integración · `BACKEND/tests/integration/permisos.api.test.js` · HU-09
+- [X] T045 [P] [US9] Pruebas de integración · `BACKEND/tests/integration/permisos.api.test.js` · HU-09
   - Escenario 1: el usuario de ese rol recibe 403 **en su siguiente petición** (FR-016).
   - Escenario 2: 409.
-- [ ] T046 [US9] `rol.service.quitarPermiso` (y `tocar` el rol) + controlador + ruta `DELETE /:id/permisos/:idPermiso` (`roles.editar`) · `BACKEND/src/services/rol.service.js`, `BACKEND/src/controllers/rol.controller.js`, `BACKEND/src/routes/rol.routes.js` · FR-016, FR-017
+- [X] T046 [US9] `rol.service.quitarPermiso` (y `tocar` el rol) + controlador + ruta `DELETE /:id/permisos/:idPermiso` (`roles.editar`) · `BACKEND/src/services/rol.service.js`, `BACKEND/src/controllers/rol.controller.js`, `BACKEND/src/routes/rol.routes.js` · FR-016, FR-017
 
 ### US10: Listar los permisos de un rol (HU-10 · P2)
 
-- [ ] T047 [P] [US10] Prueba de integración: `GET /roles/:id/permisos` agrupado por módulo, con `accion` y `nombre` · `BACKEND/tests/integration/permisos.api.test.js` · RF-ROL-18
-- [ ] T048 [US10] `rol.service.listarPermisos` + controlador + ruta `GET /:id/permisos` (`roles.ver`) · `BACKEND/src/services/rol.service.js`, `BACKEND/src/controllers/rol.controller.js`, `BACKEND/src/routes/rol.routes.js` · FR-018
+- [X] T047 [P] [US10] Prueba de integración: `GET /roles/:id/permisos` agrupado por módulo, con `accion` y `nombre` · `BACKEND/tests/integration/permisos.api.test.js` · RF-ROL-18
+- [X] T048 [US10] `rol.service.listarPermisos` + controlador + ruta `GET /:id/permisos` (`roles.ver`) · `BACKEND/src/services/rol.service.js`, `BACKEND/src/controllers/rol.controller.js`, `BACKEND/src/routes/rol.routes.js` · FR-018
 
 ---
 
