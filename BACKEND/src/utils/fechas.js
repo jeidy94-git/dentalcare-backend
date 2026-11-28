@@ -63,6 +63,24 @@ function sumarDias(fecha, dias) {
     return d.toISOString().slice(0, 10);
 }
 
+/**
+ * 'YYYY-MM-DD' + n meses, conservando el día o recortándolo al último del mes (spec 010 · R-06):
+ * 2027-01-31 + 1 = 2027-02-28. Se calcula siempre desde la fecha original para no arrastrar el recorte.
+ */
+function sumarMeses(fecha, meses) {
+    const [a, m, d] = fecha.split('-').map(Number);
+    const indice = a * 12 + (m - 1) + meses;
+    const anio = Math.floor(indice / 12);
+    const mes = (indice % 12) + 1;
+    const ultimo = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+    return `${anio}-${String(mes).padStart(2, '0')}-${String(Math.min(d, ultimo)).padStart(2, '0')}`;
+}
+
+/** Días entre dos fechas 'YYYY-MM-DD' (b - a). */
+function diasEntre(a, b) {
+    return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
+}
+
 /** Fechas desde..hasta (inclusive). */
 function rangoFechas(desde, hasta) {
     const fechas = [];
@@ -85,6 +103,8 @@ module.exports = {
     sumarMinutos,
     diaSemana,
     sumarDias,
+    sumarMeses,
+    diasEntre,
     rangoFechas,
     seCruzan,
 };

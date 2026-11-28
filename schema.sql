@@ -22,6 +22,13 @@ SET NAMES utf8mb4;
 -- Limpieza (orden inverso de dependencias)
 -- ----------------------------------------------------------------------------
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS `PAGO_CUOTA`;
+DROP TABLE IF EXISTS `CUOTA`;
+DROP TABLE IF EXISTS `PLAN_PAGO`;
+DROP TABLE IF EXISTS `PAGO`;
+DROP TABLE IF EXISTS `COBRO_DETALLE`;
+DROP TABLE IF EXISTS `COBRO`;
+DROP TABLE IF EXISTS `CONSECUTIVO`;
 DROP TABLE IF EXISTS `CITA_TRATAMIENTO`;
 DROP TABLE IF EXISTS `CITA`;
 DROP TABLE IF EXISTS `NOVEDAD`;
@@ -295,9 +302,147 @@ CREATE TABLE `CITA_TRATAMIENTO` (
   CONSTRAINT `chk_ct_precio` CHECK (`precio` >= 1000)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- ============================================================================
+-- Spec 010 · Cobros y planes de pago (RN-20, RN-21, RN-22)
+-- Reemplaza VENTA, PAGO_VENTA y METODO_PAGO de la v2. Montos en COP; los calcula el servidor.
+-- Una cita se cobra una sola vez: UNIQUE sobre la columna generada id_cita_vigente (research R-05);
+-- por esa columna la FK hacia CITA no puede tener CASCADE. Un cobro anulado no se borra (RN-22).
+-- ============================================================================
+
+-- Contador del número consecutivo CB-000001 (research R-03): sin huecos aunque se revierta una transacción.
+CREATE TABLE `CONSECUTIVO` (
+  `nombre` VARCHAR(20)  NOT NULL,
+  `valor`  INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`nombre`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `COBRO` (
+  `id_cobro`              INT           NOT NULL AUTO_INCREMENT,
+  `numero`                VARCHAR(15)   NOT NULL,
+  `id_paciente`           INT           NOT NULL,
+  `id_cita`               INT           NULL,
+  `estado`                VARCHAR(20)   NOT NULL,
+  `id_cita_vigente`       INT           AS (IF(`estado` <> 'ANULADO', `id_cita`, NULL)) STORED,
+  `fecha`                 DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `subtotal`              DECIMAL(12,2) NOT NULL,
+  `descuento`             DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `total`                 DECIMAL(12,2) NOT NULL,
+  `forma_pago`            VARCHAR(20)   NOT NULL,
+  `motivo_anulacion`      VARCHAR(200)  NULL,
+  `anulado_por`           INT           NULL,
+  `anulado_en`            DATETIME(3)   NULL,
+  `devolucion_metodo`     VARCHAR(20)   NULL,
+  `devolucion_valor`      DECIMAL(12,2) NULL,
+  `devolucion_referencia` VARCHAR(40)   NULL,
+  `id_registrado_por`     INT           NULL,
+  `created_at`            DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at`            DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id_cobro`),
+  UNIQUE KEY `uq_cobro_numero` (`numero`),
+  UNIQUE KEY `uq_cobro_cita_vigente` (`id_cita_vigente`),
+  KEY `idx_cobro_fecha` (`fecha`),
+  KEY `idx_cobro_paciente_fecha` (`id_paciente`, `fecha`),
+  KEY `idx_cobro_estado_fecha` (`estado`, `fecha`),
+  KEY `idx_cobro_cita` (`id_cita`),
+  CONSTRAINT `fk_cobro_paciente` FOREIGN KEY (`id_paciente`) REFERENCES `PACIENTE` (`id_paciente`),
+  CONSTRAINT `fk_cobro_cita` FOREIGN KEY (`id_cita`) REFERENCES `CITA` (`id_cita`),
+  CONSTRAINT `fk_cobro_registrado_por` FOREIGN KEY (`id_registrado_por`) REFERENCES `USUARIO` (`id_usuario`) ON DELETE SET NULL,
+  CONSTRAINT `fk_cobro_anulado_por` FOREIGN KEY (`anulado_por`) REFERENCES `USUARIO` (`id_usuario`) ON DELETE SET NULL,
+  CONSTRAINT `chk_cobro_montos` CHECK (`subtotal` >= 0 AND `descuento` >= 0 AND `descuento` <= `subtotal` AND `total` = `subtotal` - `descuento`),
+  CONSTRAINT `chk_cobro_forma` CHECK (`forma_pago` IN ('CONTADO', 'PLAN_PAGO')),
+  CONSTRAINT `chk_cobro_estado` CHECK (`estado` IN ('PAGADO', 'PENDIENTE', 'ANULADO')),
+  CONSTRAINT `chk_cobro_motivo` CHECK (`estado` <> 'ANULADO' OR `motivo_anulacion` IS NOT NULL),
+  CONSTRAINT `chk_cobro_devolucion` CHECK (`devolucion_metodo` IS NULL OR (`devolucion_metodo` IN ('EFECTIVO', 'TARJETA', 'TRANSFERENCIA') AND `devolucion_valor` > 0))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `COBRO_DETALLE` (
+  `id_detalle`      INT              NOT NULL AUTO_INCREMENT,
+  `id_cobro`        INT              NOT NULL,
+  `id_tratamiento`  INT              NOT NULL,
+  `cantidad`        TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  `precio_unitario` DECIMAL(12,2)    NOT NULL,
+  `subtotal`        DECIMAL(12,2)    NOT NULL,
+  PRIMARY KEY (`id_detalle`),
+  UNIQUE KEY `uq_detalle_tratamiento` (`id_cobro`, `id_tratamiento`),
+  KEY `idx_detalle_tratamiento` (`id_tratamiento`),
+  CONSTRAINT `fk_detalle_cobro` FOREIGN KEY (`id_cobro`) REFERENCES `COBRO` (`id_cobro`) ON DELETE CASCADE,
+  CONSTRAINT `fk_detalle_tratamiento` FOREIGN KEY (`id_tratamiento`) REFERENCES `TRATAMIENTO` (`id_tratamiento`),
+  CONSTRAINT `chk_detalle_cantidad` CHECK (`cantidad` BETWEEN 1 AND 20),
+  CONSTRAINT `chk_detalle_precio` CHECK (`precio_unitario` >= 1000 AND `subtotal` = `precio_unitario` * `cantidad`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `PAGO` (
+  `id_pago`           INT           NOT NULL AUTO_INCREMENT,
+  `id_cobro`          INT           NOT NULL,
+  `concepto`          VARCHAR(20)   NOT NULL,
+  `metodo`            VARCHAR(20)   NOT NULL,
+  `valor`             DECIMAL(12,2) NOT NULL,
+  `referencia`        VARCHAR(40)   NULL,
+  `fecha`             DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `id_registrado_por` INT           NULL,
+  PRIMARY KEY (`id_pago`),
+  KEY `idx_pago_cobro` (`id_cobro`),
+  KEY `idx_pago_fecha` (`fecha`),
+  CONSTRAINT `fk_pago_cobro` FOREIGN KEY (`id_cobro`) REFERENCES `COBRO` (`id_cobro`) ON DELETE CASCADE,
+  CONSTRAINT `fk_pago_registrado_por` FOREIGN KEY (`id_registrado_por`) REFERENCES `USUARIO` (`id_usuario`) ON DELETE SET NULL,
+  CONSTRAINT `chk_pago_concepto` CHECK (`concepto` IN ('CONTADO', 'CUOTA_INICIAL', 'ABONO')),
+  CONSTRAINT `chk_pago_metodo` CHECK (`metodo` IN ('EFECTIVO', 'TARJETA', 'TRANSFERENCIA')),
+  CONSTRAINT `chk_pago_valor` CHECK (`valor` > 0),
+  CONSTRAINT `chk_pago_referencia` CHECK (`metodo` = 'EFECTIVO' OR `referencia` IS NOT NULL)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `PLAN_PAGO` (
+  `id_plan_pago`        INT              NOT NULL AUTO_INCREMENT,
+  `id_cobro`            INT              NOT NULL,
+  `cuota_inicial`       DECIMAL(12,2)    NOT NULL DEFAULT 0,
+  `numero_cuotas`       TINYINT UNSIGNED NOT NULL,
+  `periodicidad`        VARCHAR(20)      NOT NULL,
+  `fecha_primera_cuota` DATE             NOT NULL,
+  `saldo`               DECIMAL(12,2)    NOT NULL,
+  `estado`              VARCHAR(20)      NOT NULL DEFAULT 'VIGENTE',
+  `created_at`          DATETIME(3)      NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at`          DATETIME(3)      NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id_plan_pago`),
+  UNIQUE KEY `uq_plan_cobro` (`id_cobro`),
+  KEY `idx_plan_estado` (`estado`),
+  CONSTRAINT `fk_plan_cobro` FOREIGN KEY (`id_cobro`) REFERENCES `COBRO` (`id_cobro`) ON DELETE CASCADE,
+  CONSTRAINT `chk_plan_montos` CHECK (`cuota_inicial` >= 0 AND `saldo` >= 0),
+  CONSTRAINT `chk_plan_cuotas` CHECK (`numero_cuotas` BETWEEN 1 AND 36),
+  CONSTRAINT `chk_plan_periodicidad` CHECK (`periodicidad` IN ('QUINCENAL', 'MENSUAL')),
+  CONSTRAINT `chk_plan_estado` CHECK (`estado` IN ('VIGENTE', 'PAGADO', 'EN_MORA', 'ANULADO'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `CUOTA` (
+  `id_cuota`          INT              NOT NULL AUTO_INCREMENT,
+  `id_plan_pago`      INT              NOT NULL,
+  `numero`            TINYINT UNSIGNED NOT NULL,
+  `fecha_vencimiento` DATE             NOT NULL,
+  `valor`             DECIMAL(12,2)    NOT NULL,
+  `valor_pagado`      DECIMAL(12,2)    NOT NULL DEFAULT 0,
+  `estado`            VARCHAR(20)      NOT NULL DEFAULT 'PENDIENTE',
+  `updated_at`        DATETIME(3)      NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id_cuota`),
+  UNIQUE KEY `uq_cuota_numero` (`id_plan_pago`, `numero`),
+  KEY `idx_cuota_estado_vencimiento` (`estado`, `fecha_vencimiento`),
+  CONSTRAINT `fk_cuota_plan` FOREIGN KEY (`id_plan_pago`) REFERENCES `PLAN_PAGO` (`id_plan_pago`) ON DELETE CASCADE,
+  CONSTRAINT `chk_cuota_valores` CHECK (`valor` > 0 AND `valor_pagado` >= 0 AND `valor_pagado` <= `valor`),
+  CONSTRAINT `chk_cuota_estado` CHECK (`estado` IN ('PENDIENTE', 'PAGADA', 'VENCIDA'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Distribución de cada abono entre las cuotas (RN-21: primero la más antigua; research R-07).
+CREATE TABLE `PAGO_CUOTA` (
+  `id_pago`  INT           NOT NULL,
+  `id_cuota` INT           NOT NULL,
+  `valor`    DECIMAL(12,2) NOT NULL,
+  PRIMARY KEY (`id_pago`, `id_cuota`),
+  KEY `idx_pc_cuota` (`id_cuota`),
+  CONSTRAINT `fk_pc_pago` FOREIGN KEY (`id_pago`) REFERENCES `PAGO` (`id_pago`) ON DELETE CASCADE,
+  CONSTRAINT `fk_pc_cuota` FOREIGN KEY (`id_cuota`) REFERENCES `CUOTA` (`id_cuota`) ON DELETE CASCADE,
+  CONSTRAINT `chk_pc_valor` CHECK (`valor` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 -- (pendiente) Tablas de las siguientes specs, en orden de dependencias:
 -- 004-especialistas      ampliación de ESPECIALISTA
 -- 005-horarios-novedades ampliación de HORARIO y NOVEDAD; ASISTENCIA
 -- 006-pacientes          PACIENTE (ampliación de la ficha mínima)
 -- 009-historia-clinica   HISTORIA_CLINICA, CONSULTA, CONSULTA_SERVICIO, ODONTOGRAMA, DIENTE
--- 010-cobros-pagos       VENTA, PAGO_VENTA, METODO_PAGO

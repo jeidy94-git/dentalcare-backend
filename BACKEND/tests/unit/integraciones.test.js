@@ -57,3 +57,19 @@ describe('implementaciones por defecto', () => {
         expect(await puertos.pacientes.idPorUsuario(16)).toBe(1);
     });
 });
+
+describe('puerto pacientes ampliado por la spec 010 (contrato 010 §2)', () => {
+    test('obtener entrega celular y tipoDocumento; obtenerVarios delega en una sola consulta', async () => {
+        modelo.pacientePorId.mockResolvedValue({ idPaciente: 1, tipoDocumento: 'CC', celular: '3001110001' });
+        const mapa = new Map([[1, { idPaciente: 1 }], [2, { idPaciente: 2 }]]);
+        modelo.pacientesPorIds.mockResolvedValue(mapa);
+        expect(await puertos.pacientes.obtener(1)).toMatchObject({ tipoDocumento: 'CC', celular: '3001110001' });
+        expect(await puertos.pacientes.obtenerVarios([1, 2])).toBe(mapa);
+        expect(modelo.pacientesPorIds).toHaveBeenCalledWith([1, 2]);
+    });
+
+    test('la spec 006 debe implementar los tres métodos al reemplazar el puerto', () => {
+        expect(CONTRATOS.pacientes).toEqual(['obtener', 'idPorUsuario', 'obtenerVarios']);
+        expect(() => configurar('pacientes', { obtener: async () => null, idPorUsuario: async () => null })).toThrow(/obtenerVarios/);
+    });
+});

@@ -15,9 +15,9 @@
 const CONTRATOS = Object.freeze({
     especialistas: ['obtener', 'idPorUsuario', 'listarActivos'], // 004
     agenda: ['franjasDelDia'], //                                   005
-    pacientes: ['obtener', 'idPorUsuario'], //                      006
+    pacientes: ['obtener', 'idPorUsuario', 'obtenerVarios'], //     006 (obtenerVarios: ampliación de la 010)
     alertas: ['dePaciente'], //                                     006 / 009 (RNF-SAF-01)
-    cobros: ['estadoCobro'], //                                     010
+    cobros: ['estadoCobro'], //                                     010 (la configura cobro.service al cargarse)
 });
 
 const porDefecto = {
