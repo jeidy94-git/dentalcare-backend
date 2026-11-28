@@ -65,46 +65,46 @@
 
 ### US1: Iniciar sesión (HU-20 · P1)
 
-- [ ] T017 [P] [US1] Pruebas unitarias de `auth.service.iniciarSesion` · `BACKEND/tests/unit/auth.service.test.js` · RF-ACC-01..03
+- [X] T017 [P] [US1] Pruebas unitarias de `auth.service.iniciarSesion` · `BACKEND/tests/unit/auth.service.test.js` · RF-ACC-01..03
   - Éxito: el token trae `sub` y `ver`, la respuesta trae los permisos y se registra `LOGIN_OK`.
   - Contraseña incorrecta o correo inexistente → el mismo 401 `CREDENCIALES_INVALIDAS`, registrando `LOGIN_FALLIDO` con el correo.
   - Cuenta o rol inactivos → 403 `CUENTA_INACTIVA`.
   - Bloqueado → 429 sin comparar la contraseña (RNF-SEG-05).
   - Sin datos → 422.
-- [ ] T018 [P] [US1] Pruebas de integración de los escenarios 1–4 · `BACKEND/tests/integration/auth.api.test.js` · HU-20
+- [X] T018 [P] [US1] Pruebas de integración de los escenarios 1–4 · `BACKEND/tests/integration/auth.api.test.js` · HU-20
   - Escenario 4: 5 fallos → el 6.º intento, aun con la contraseña correcta, recibe 429 con `Retry-After`. Pasados los 15 minutos (fechas de la bitácora movidas en la BD) vuelve a entrar.
   - El token del login sirve en `/usuarios/me`.
-- [ ] T019 [US1] `auth.service.iniciarSesion` · `BACKEND/src/services/auth.service.js` · FR-001, FR-002, FR-003
-- [ ] T020 [US1] `auth.controller.login` (con la cabecera `Retry-After` para el 429) y `POST /auth/login` · `BACKEND/src/controllers/auth.controller.js`, `BACKEND/src/routes/auth.routes.js`
+- [X] T019 [US1] `auth.service.iniciarSesion` · `BACKEND/src/services/auth.service.js` · FR-001, FR-002, FR-003
+- [X] T020 [US1] `auth.controller.login` (con la cabecera `Retry-After` para el 429) y `POST /auth/login` · `BACKEND/src/controllers/auth.controller.js`, `BACKEND/src/routes/auth.routes.js`
 
 ### US2: Crear mi cuenta como paciente (HU-21 · P1)
 
-- [ ] T021 [P] [US2] Pruebas unitarias de `registrarPaciente` · `BACKEND/tests/unit/auth.service.test.js` · RF-ACC-04..06
+- [X] T021 [P] [US2] Pruebas unitarias de `registrarPaciente` · `BACKEND/tests/unit/auth.service.test.js` · RF-ACC-04..06
   - Éxito: USUARIO PACIENTE + ficha en la misma transacción; el rol no se toma del cliente.
   - Política de contraseña → 422 (RN-06).
   - Confirmación distinta → 422.
   - Sin autorización de datos sensibles o con `false` → 422 (Ley 1581).
   - Duplicados → 409.
-- [ ] T022 [P] [US2] Pruebas de integración de los escenarios 1–3 · `BACKEND/tests/integration/auth.api.test.js` · HU-21
+- [X] T022 [P] [US2] Pruebas de integración de los escenarios 1–3 · `BACKEND/tests/integration/auth.api.test.js` · HU-21
   - Escenario 1: luego puede iniciar sesión.
   - Escenario 2: contraseña corta o sin mayúscula.
   - Escenario 3: correo o documento existente → 409.
   - La ficha queda en PACIENTE con `fecha_autorizacion`.
-- [ ] T023 [US2] `auth.service.registrarPaciente` (transacción USUARIO + PACIENTE + auditoría `REGISTRO_PACIENTE`) · `BACKEND/src/services/auth.service.js` · FR-004, FR-005, FR-006
-- [ ] T024 [US2] `auth.controller.registro` (201) y `POST /auth/registro` · `BACKEND/src/controllers/auth.controller.js`, `BACKEND/src/routes/auth.routes.js`
+- [X] T023 [US2] `auth.service.registrarPaciente` (transacción USUARIO + PACIENTE + auditoría `REGISTRO_PACIENTE`) · `BACKEND/src/services/auth.service.js` · FR-004, FR-005, FR-006
+- [X] T024 [US2] `auth.controller.registro` (201) y `POST /auth/registro` · `BACKEND/src/controllers/auth.controller.js`, `BACKEND/src/routes/auth.routes.js`
 
 ### US3: Cerrar sesión (HU-22 · P1)
 
-- [ ] T025 [P] [US3] Pruebas de integración · `BACKEND/tests/integration/auth.api.test.js` · RF-ACC-07
+- [X] T025 [P] [US3] Pruebas de integración · `BACKEND/tests/integration/auth.api.test.js` · RF-ACC-07
   - Escenario 1: logout → 200 y `LOGOUT` en la bitácora.
   - Escenario 2: el mismo token → 401 `SESION_CERRADA` en cualquier ruta protegida.
   - Otro login posterior funciona.
   - Logout sin token → 401.
-- [ ] T026 [US3] `auth.service.cerrarSesion` (incrementa `version_sesion` y audita), `auth.controller.logout` y `POST /auth/logout` (con `autenticar`) · `BACKEND/src/services/auth.service.js`, `BACKEND/src/controllers/auth.controller.js`, `BACKEND/src/routes/auth.routes.js` · FR-007
+- [X] T026 [US3] `auth.service.cerrarSesion` (incrementa `version_sesion` y audita), `auth.controller.logout` y `POST /auth/logout` (con `autenticar`) · `BACKEND/src/services/auth.service.js`, `BACKEND/src/controllers/auth.controller.js`, `BACKEND/src/routes/auth.routes.js` · FR-007
 
 ### US4: Recuperar mi contraseña (HU-23 · P1)
 
-- [ ] T027 [P] [US4] Pruebas unitarias de recuperación · `BACKEND/tests/unit/auth.service.test.js` · RF-ACC-08..10
+- [X] T027 [P] [US4] Pruebas unitarias de recuperación · `BACKEND/tests/unit/auth.service.test.js` · RF-ACC-08..10
   - **Solicitar**:
     - Cuenta activa → token hasheado, enlace con `FRONTEND_URL` y pendientes anulados.
     - Cuenta inactiva o inexistente → la misma respuesta, sin correo.
@@ -112,13 +112,13 @@
     - Éxito → hash nuevo, `usado_en`, `version_sesion + 1`, correo de confirmación.
     - Confirmación distinta → 422.
     - Token inválido, usado o vencido → 409 con su código (RN-06).
-- [ ] T028 [P] [US4] Pruebas de integración de los escenarios 1–3 · `BACKEND/tests/integration/auth.api.test.js` · HU-23
+- [X] T028 [P] [US4] Pruebas de integración de los escenarios 1–3 · `BACKEND/tests/integration/auth.api.test.js` · HU-23
   - Escenario 1: el token llega a la bandeja, no a la respuesta.
   - Escenario 2: restablecer → login con la nueva contraseña; la sesión anterior → 401; llega el correo de confirmación.
   - Escenario 3: la confirmación no coincide, enlace reutilizado o vencido (`expira_en` movido en la BD) → 409.
   - Casos límite: cuenta inactiva o correo inexistente → 200 genérico sin correo; un segundo enlace anula el primero.
-- [ ] T029 [US4] `auth.service.solicitarRecuperacion` y `restablecerContrasena` (transacción con `FOR UPDATE`) · `BACKEND/src/services/auth.service.js` · FR-008, FR-009, FR-010
-- [ ] T030 [US4] `auth.controller.recuperar` y `restablecer`, con `POST /auth/recuperar` y `POST /auth/restablecer` · `BACKEND/src/controllers/auth.controller.js`, `BACKEND/src/routes/auth.routes.js`
+- [X] T029 [US4] `auth.service.solicitarRecuperacion` y `restablecerContrasena` (transacción con `FOR UPDATE`) · `BACKEND/src/services/auth.service.js` · FR-008, FR-009, FR-010
+- [X] T030 [US4] `auth.controller.recuperar` y `restablecer`, con `POST /auth/recuperar` y `POST /auth/restablecer` · `BACKEND/src/controllers/auth.controller.js`, `BACKEND/src/routes/auth.routes.js`
 
 ---
 
