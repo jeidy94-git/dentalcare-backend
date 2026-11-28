@@ -65,7 +65,7 @@ describe('US8 · GET /permisos y PUT /roles/:id/permisos (HU-08)', () => {
         esperarError(res, 422, 'PERMISO_NO_EXISTE');
     });
 
-    test('RN-04 / FR-019: dejar al ADMINISTRADOR sin roles.* -> 409 PERMISO_PROTEGIDO', async () => {
+    test('RN-25 / FR-019: dejar al ADMINISTRADOR sin roles.* -> 409 PERMISO_PROTEGIDO', async () => {
         const res = await request(app).put('/api/v1/roles/1/permisos').set(...ADMIN).send({ permisos: [31] });
         esperarError(res, 409, 'PERMISO_PROTEGIDO');
         expect(res.body.error.details.permisos).toHaveLength(5);
@@ -114,7 +114,7 @@ describe('US9 · DELETE /roles/:id/permisos/:idPermiso (HU-09)', () => {
         esperarError(await retirar(AUXILIAR, 40), 404, 'PERMISO_NO_ASIGNADO');
     });
 
-    test('RN-04 / FR-019: retirar roles.ver del ADMINISTRADOR -> 409 PERMISO_PROTEGIDO', async () => {
+    test('RN-25 / FR-019: retirar roles.ver del ADMINISTRADOR -> 409 PERMISO_PROTEGIDO', async () => {
         esperarError(await retirar(1, 1), 409, 'PERMISO_PROTEGIDO');
     });
 

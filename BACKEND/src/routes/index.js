@@ -17,4 +17,8 @@ router.get('/health', (req, res) => {
 router.use('/roles', require('./rol.routes'));
 router.use('/permisos', require('./permiso.routes'));
 
+// Spec 002 · Gestión de usuarios
+router.use('/usuarios', require('./usuario.routes'));
+router.use('/reportes', require('./reporte.routes'));
+
 module.exports = router;

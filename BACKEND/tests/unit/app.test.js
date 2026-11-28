@@ -67,6 +67,11 @@ describe('Manejador global de errores (C3)', () => {
         e.code = 'ER_DUP_ENTRY';
         throw e;
     });
+    appPrueba.get('/referenciado', async () => {
+        const e = new Error('Cannot delete or update a parent row: a foreign key constraint fails');
+        e.code = 'ER_ROW_IS_REFERENCED_2';
+        throw e;
+    });
     appPrueba.get('/inesperado', async () => {
         throw new Error('detalle interno que no debe salir');
     });
@@ -101,6 +106,14 @@ describe('Manejador global de errores (C3)', () => {
         expect(res.status).toBe(409);
         esperarContratoC3(res.body);
         expect(JSON.stringify(res.body)).not.toContain('Duplicate entry');
+    });
+
+    test('un registro referenciado por otra tabla responde 409 REGISTRO_EN_USO sin exponer el SQL', async () => {
+        const res = await request(appPrueba).get('/referenciado');
+        expect(res.status).toBe(409);
+        esperarContratoC3(res.body);
+        expect(res.body.error.code).toBe('REGISTRO_EN_USO');
+        expect(JSON.stringify(res.body)).not.toContain('foreign key');
     });
 
     test('un error inesperado responde 500 sin exponer el mensaje interno', async () => {

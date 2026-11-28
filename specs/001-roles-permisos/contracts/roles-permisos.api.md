@@ -58,7 +58,7 @@ Lista y busca roles (HU-03, HU-05 · FR-006, FR-008). Permiso: `roles.ver`.
 Detalle del rol (HU-02 esc. 1, HU-04 · FR-007). Permiso: `roles.ver`.
 
 - **200**: `data` es `Rol` más:
-  - `usuarios`: `[{ idUsuario, email, estado }]`.
+  - `usuarios`: `[{ idUsuario, nombre, apellido, correo, estado }]` (desde la spec 002; antes `email`).
   - `totalUsuariosActivos`: lo usa la confirmación de FR-010.
   - `modulos`: `GrupoPermisos[]`.
 - **404**: `ROL_NO_EXISTE` («Rol no encontrado»).
@@ -97,7 +97,7 @@ Edita un rol (HU-02 · FR-003, FR-004, FR-005). Permiso: `roles.editar`.
   - `ROL_DUPLICADO`.
   - `ROL_BASE`: se intentó renombrar un rol base.
   - `ROL_INACTIVO`.
-  - `PERMISO_PROTEGIDO`: la lista `permisos` le quita al ADMINISTRADOR un permiso `roles.*` (RN-04).
+  - `PERMISO_PROTEGIDO`: la lista `permisos` le quita al ADMINISTRADOR un permiso `roles.*` (RN-25).
 - **422**: `VALIDACION`, que incluye `updatedAt` obligatorio.
 
 ## PATCH /roles/:id/estado
@@ -148,7 +148,7 @@ Reemplaza los permisos del rol (HU-08 · FR-014, FR-015). Permiso: `roles.editar
 
 - **Cuerpo**: `{ "permisos": [31, 32], "updatedAt": "…" }`. `updatedAt` es opcional; si se envía, se aplica el bloqueo optimista.
 - **200**: `data` es `GrupoPermisos[]`. El rol recibe un nuevo `updatedAt`.
-- **409**: `ROL_INACTIVO`, `DATOS_DESACTUALIZADOS` o `PERMISO_PROTEGIDO` (RN-04).
+- **409**: `ROL_INACTIVO`, `DATOS_DESACTUALIZADOS` o `PERMISO_PROTEGIDO` (RN-25).
 - **422**: `VALIDACION` (lista vacía) o `PERMISO_NO_EXISTE`.
 
 ## DELETE /roles/:id/permisos/:idPermiso
@@ -160,4 +160,4 @@ Retira un permiso del rol (HU-09 · FR-016, FR-017). Permiso: `roles.editar`.
 - **409**:
   - `ULTIMO_PERMISO` (RN-02).
   - `ROL_INACTIVO`.
-  - `PERMISO_PROTEGIDO`: permiso `roles.*` del ADMINISTRADOR (RN-04).
+  - `PERMISO_PROTEGIDO`: permiso `roles.*` del ADMINISTRADOR (RN-25).

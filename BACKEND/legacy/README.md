@@ -1,0 +1,26 @@
+# Código v2 de referencia (no se ejecuta)
+
+Servicios y clases de entidad de la versión anterior (BD v2). Se conservan **solo como referencia** de reglas y consultas para las specs que aún no se implementan. La aplicación no los carga: viven fuera de `src/` y sus `require` relativos ya no resuelven.
+
+Cada spec reescribe su parte en `src/` con las capas `routes → controllers → services → models` y, al terminar, **borra de aquí** los archivos que reemplazó.
+
+| Archivo(s) | Lo reescribe la spec |
+|---|---|
+| `services/acceso.js`, `models/PasswordReset.js`, `services/logAuditoria.js`, `models/LogAuditoria.js` | 003-gestion-acceso |
+| `services/especialista.js`, `models/Especialista.js` | 004-especialistas |
+| `services/horario.js`, `services/novedadOperativa.js`, `models/Horario.js`, `models/NovedadOperativa.js` | 005-horarios-novedades |
+| `services/paciente.js`, `models/Paciente.js` | 006-pacientes |
+| `services/servicio.js`, `models/Servicio.js` | 007-tratamientos |
+| `services/cita.js`, `models/Cita.js` | 008-citas |
+| `services/historiaClinica.js`, `services/consulta.js`, `services/odontograma.js` y sus modelos (`HistoriaClinica`, `Consulta`, `ConsultaServicio`, `Odontograma`, `Diente`) | 009-historia-clinica |
+| `services/venta.js`, `services/metodoPago.js`, `models/Venta.js`, `models/PagoVenta.js`, `models/MetodoPago.js` | 010-cobros-pagos |
+| `services/tablero.js` | 012-tablero-indicadores |
+
+## Ya reescritos (eliminados de aquí)
+
+| Spec | Archivos |
+|---|---|
+| 001 | `services/rol.js`, `services/permiso.js`, `models/Rol.js`, `models/Permiso.js`, `models/RolPermiso.js` |
+| 002 | `services/usuario.js`, `services/personal.js`, `models/Usuario.js`, `models/Personal.js` (la tabla PERSONAL desaparece) |
+
+Además, en la v2 los datos personales del personal estaban en PERSONAL y en el código usaban `email`/`password_hash`. Desde la spec 002 viven en USUARIO como `correo`/`contrasena_hash`.

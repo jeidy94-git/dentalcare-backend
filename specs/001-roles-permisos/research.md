@@ -116,7 +116,7 @@ Resultado:
 - `POST` → 201.
 - `GET /permisos` devuelve el catálogo completo **agrupado por módulo y sin paginar**, porque HU-08 exige verlo completo y paginar rompería los grupos. Está justificado en *Complexity Tracking*.
 
-## R-10 · RN-04: permisos protegidos del ADMINISTRADOR (aprobada por el PO el 2026-11-27)
+## R-10 · RN-25: permisos protegidos del ADMINISTRADOR (aprobada por el PO el 2026-11-27)
 
 - **Decisión**: El servicio rechaza con 409 `PERMISO_PROTEGIDO` cualquier operación que deje al rol base ADMINISTRADOR sin alguno de los 5 permisos `roles.*`:
   - Retirar un permiso (`DELETE /roles/:id/permisos/:idPermiso`).

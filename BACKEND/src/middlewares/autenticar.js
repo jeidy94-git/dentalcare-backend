@@ -6,7 +6,7 @@
  * 3. Carga los permisos del rol desde la BD (no del token), para que retirar un permiso
  *    surta efecto en la siguiente petición (FR-016).
  *
- * Deja en req.usuario: { idUsuario, email, estado, idRol, nombreRol, estadoRol, permisos: Set }.
+ * Deja en req.usuario: { idUsuario, correo, estado, idRol, nombreRol, estadoRol, permisos: Set }.
  * Pendiente spec 003: rechazar tokens revocados al cerrar sesión.
  */
 

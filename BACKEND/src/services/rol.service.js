@@ -6,7 +6,7 @@
  *  RN-01 Los roles base (ADMINISTRADOR, RECEPCIONISTA, ESPECIALISTA, PACIENTE) no se eliminan ni se inactivan.
  *  RN-02 Todo rol tiene al menos un permiso y su nombre es único.
  *  RN-03 Al inactivar un rol se inactivan sus usuarios; no se elimina un rol con usuarios.
- *  RN-04 El rol ADMINISTRADOR conserva siempre los permisos roles.*.
+ *  RN-25 El rol ADMINISTRADOR conserva siempre los permisos roles.*.
  *
  * Los nombres de rol se guardan en MAYÚSCULAS y sin espacios a los lados (como los roles base).
  */
@@ -175,7 +175,7 @@ class RolService {
         return { rol: await this.obtenerPorId(idRol), usuariosInactivados };
     }
 
-    /** Reemplaza el conjunto completo de permisos del rol (HU-08 · FR-014, FR-015, RN-04). */
+    /** Reemplaza el conjunto completo de permisos del rol (HU-08 · FR-014, FR-015, RN-25). */
     async reemplazarPermisos(idRol, datos = {}) {
         const validador = new Validador().fechaHoraIso('updatedAt', datos.updatedAt, { obligatorio: false });
         const idsPermiso = this.#leerPermisos(validador, datos.permisos);
@@ -217,7 +217,7 @@ class RolService {
         return { eliminado: true };
     }
 
-    /** Retira un permiso del rol, nunca el último ni uno protegido (HU-09 · FR-016, FR-017, RN-02, RN-04). */
+    /** Retira un permiso del rol, nunca el último ni uno protegido (HU-09 · FR-016, FR-017, RN-02, RN-25). */
     async quitarPermiso(idRol, idPermiso) {
         const actual = await this.obtenerPorId(idRol);
         this.#exigirActivo(actual, 'No se pueden cambiar los permisos de un rol inactivo');
@@ -276,7 +276,7 @@ class RolService {
         }
     }
 
-    /** RN-04: el ADMINISTRADOR no puede quedar sin ninguno de los permisos roles.*. */
+    /** RN-25: el ADMINISTRADOR no puede quedar sin ninguno de los permisos roles.*. */
     #verificarProtegidos(rol, permisosResultantes) {
         if (!rol.esBase || rol.nombreRol !== ROL_PROTEGIDO) return;
         const nombres = new Set(permisosResultantes.map((p) => p.nombre));

@@ -10,6 +10,7 @@ const db = require('../../src/config/database');
 const { recrearBaseDePruebas } = require('../helpers/baseDatos');
 const { USUARIOS, bearer } = require('../helpers/token');
 const { esperarContratoC3, esperarError } = require('../helpers/contrato');
+const { insertarUsuario } = require('../helpers/usuarios');
 
 const ADMIN = bearer(USUARIOS.ADMINISTRADOR);
 const PACIENTE = bearer(USUARIOS.PACIENTE);
@@ -136,7 +137,7 @@ describe('US2 · GET y PUT /roles/:id (HU-02)', () => {
         expect(res.body.error.details).toHaveProperty('updatedAt');
     });
 
-    test('RN-04 / FR-019: quitarle roles.* al ADMINISTRADOR al editar -> 409 PERMISO_PROTEGIDO', async () => {
+    test('RN-25 / FR-019: quitarle roles.* al ADMINISTRADOR al editar -> 409 PERMISO_PROTEGIDO', async () => {
         const { updatedAt } = (await api.get('/roles/1')).body.data;
         const res = await api.put('/roles/1', { nombreRol: 'ADMINISTRADOR', permisos: [31], updatedAt });
         esperarError(res, 409, 'PERMISO_PROTEGIDO');
@@ -154,11 +155,7 @@ describe('US6 · PATCH /roles/:id/estado (HU-06)', () => {
         await recrearBaseDePruebas();
         // Tres usuarios activos con el rol AUXILIAR (mismo hash bcrypt válido de la semilla).
         for (const n of [1, 2, 3]) {
-            await db.ejecutarConsulta(
-                `INSERT INTO USUARIO (id_rol, email, password_hash)
-                 SELECT ?, ?, password_hash FROM USUARIO WHERE id_usuario = 1`,
-                [AUXILIAR, `auxiliar${n}@dentalcare.com`]
-            );
+            await insertarUsuario({ idRol: AUXILIAR, correo: `auxiliar${n}@dentalcare.com` });
         }
     });
 
@@ -277,7 +274,7 @@ describe('US4 · GET /roles/:id (HU-04)', () => {
         const res = await api.get('/roles/4');
         expect(res.status).toBe(200);
         expect(res.body.data).toMatchObject({ nombreRol: 'PACIENTE', totalUsuariosActivos: 2 });
-        expect(res.body.data.usuarios.map((u) => u.email)).toEqual([
+        expect(res.body.data.usuarios.map((u) => u.correo)).toEqual([
             'andres.galvis@gmail.com',
             'carolina.villa@hotmail.com',
         ]);
@@ -289,7 +286,10 @@ describe('US4 · GET /roles/:id (HU-04)', () => {
                 ),
             },
         ]);
-        expect(res.body.data.usuarios[0]).not.toHaveProperty('passwordHash');
+        expect(res.body.data.usuarios[0]).toEqual(
+            expect.objectContaining({ nombre: 'Andrés', apellido: 'Galvis', correo: 'andres.galvis@gmail.com' })
+        );
+        expect(JSON.stringify(res.body)).not.toMatch(/contrasena|password/i);
     });
 
     test('HU-04 esc.2: id inexistente -> 404 «Rol no encontrado»', async () => {
@@ -324,11 +324,7 @@ describe('US7 · DELETE /roles/:id (HU-07)', () => {
     test('HU-07 esc.2 / RN-03: un rol con usuarios (aunque estén inactivos) -> 409 ROL_CON_USUARIOS', async () => {
         const creado = await api.post('/roles', { nombreRol: 'Temporal', permisos: [31] });
         const idRol = creado.body.data.idRol;
-        await db.ejecutarConsulta(
-            `INSERT INTO USUARIO (id_rol, email, password_hash, estado)
-             SELECT ?, 'temporal@dentalcare.com', password_hash, 'INACTIVO' FROM USUARIO WHERE id_usuario = 1`,
-            [idRol]
-        );
+        await insertarUsuario({ idRol, estado: 'INACTIVO', correo: 'temporal@dentalcare.com' });
         const res = await api.delete(`/roles/${idRol}`);
         esperarError(res, 409, 'ROL_CON_USUARIOS');
         expect(res.body.error.details).toEqual({ totalUsuarios: 1 });

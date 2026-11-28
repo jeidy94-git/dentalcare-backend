@@ -1,0 +1,491 @@
+// Genera postman/DentalCare.postman_collection.json y postman/DentalCare.postman_environment.json
+// Uso: npm run postman:generar   (escribe en <raíz>/postman/)
+// Cada spec agrega su carpeta en este archivo; no edite el JSON a mano.
+const fs = require('fs');
+const path = require('path');
+const raiz = path.join(__dirname, '..', '..');
+
+const TOKENS = {
+    admin: '{{tokenAdmin}}',
+    recepcion: '{{tokenRecepcion}}',
+    especialista: '{{tokenEspecialista}}',
+    paciente: '{{tokenPaciente}}',
+    vencido: '{{tokenVencido}}',
+    invalido: 'token.mal.formado',
+};
+
+/** Petición con pruebas de status y error.code. */
+function peticion(nombre, metodo, ruta, { auth = 'admin', body, rawBody, status, code, tests = [], pre = [], descripcion } = {}) {
+    const header = [];
+    if (auth) header.push({ key: 'Authorization', value: `Bearer ${TOKENS[auth]}` });
+    const item = { name: nombre, request: { method: metodo, header, url: `{{baseUrl}}${ruta}` }, event: [] };
+    if (descripcion) item.request.description = descripcion;
+    if (body !== undefined || rawBody !== undefined) {
+        header.push({ key: 'Content-Type', value: 'application/json' });
+        item.request.body = {
+            mode: 'raw',
+            raw: rawBody !== undefined ? rawBody : JSON.stringify(body, null, 2),
+            options: { raw: { language: 'json' } },
+        };
+    }
+    const exec = [`pm.test('HTTP ${status}', () => pm.response.to.have.status(${status}));`];
+    if (code) {
+        exec.push(`pm.test('error.code = ${code}', () => pm.expect(pm.response.json().error.code).to.eql('${code}'));`);
+    } else {
+        exec.push(`pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));`);
+    }
+    exec.push(...tests);
+    item.event.push({ listen: 'test', script: { type: 'text/javascript', exec } });
+    if (pre.length) item.event.push({ listen: 'prerequest', script: { type: 'text/javascript', exec: pre } });
+    return item;
+}
+const carpeta = (name, item, description) => ({ name, description, item });
+const datos = 'const d = pm.response.json().data;';
+
+// ------------------------------------------------------------------ 001 - Roles y Permisos
+const seguridad = carpeta('Seguridad y errores generales (400 · 401 · 403 · 404)', [
+    peticion('401 · sin token', 'GET', '/roles', { auth: null, status: 401, code: 'TOKEN_REQUERIDO' }),
+    peticion('401 · token mal formado', 'GET', '/roles', { auth: 'invalido', status: 401, code: 'TOKEN_INVALIDO' }),
+    peticion('401 · token vencido', 'GET', '/roles', { auth: 'vencido', status: 401, code: 'TOKEN_VENCIDO' }),
+    peticion('403 · paciente sin roles.crear', 'POST', '/roles', {
+        auth: 'paciente', body: { nombreRol: 'Intruso', permisos: [31] }, status: 403, code: 'SIN_PERMISO',
+    }),
+    peticion('403 · paciente sin roles.ver (catálogo)', 'GET', '/permisos', { auth: 'paciente', status: 403, code: 'SIN_PERMISO' }),
+    peticion('400 · JSON mal formado', 'POST', '/roles', { rawBody: '{"nombreRol": ', status: 400, code: 'JSON_INVALIDO' }),
+    peticion('404 · ruta inexistente', 'GET', '/no-existe', { auth: null, status: 404, code: 'RUTA_NO_EXISTE' }),
+], 'RNF-SEG-04 · SC-002: denegación por defecto con el sobre C3.');
+
+const hu08catalogo = carpeta('HU-08 · Catálogo de permisos', [
+    peticion('200 · catálogo agrupado por módulo', 'GET', '/permisos', {
+        status: 200,
+        tests: [
+            `pm.test('52 permisos en 11 módulos', () => { const b = pm.response.json(); pm.expect(b.meta.total).to.eql(52); pm.expect(b.data).to.have.lengthOf(11); });`,
+        ],
+    }),
+], 'FR-014');
+
+const hu01 = carpeta('HU-01 · Registrar un rol', [
+    peticion('201 · registrar Higienista', 'POST', '/roles', {
+        body: { nombreRol: 'Higienista', descripcion: 'Profilaxis y limpieza dental', permisos: [31, 32] },
+        status: 201,
+        tests: [
+            datos,
+            `pm.test('nombre en mayúsculas y 2 permisos de citas', () => { pm.expect(d.nombreRol).to.eql('HIGIENISTA'); pm.expect(d.modulos[0].permisos).to.have.lengthOf(2); });`,
+            `pm.collectionVariables.set('idRol', d.idRol);`,
+            `pm.collectionVariables.set('updatedAt', d.updatedAt);`,
+        ],
+    }),
+    peticion('409 · nombre duplicado', 'POST', '/roles', {
+        body: { nombreRol: 'higienista', permisos: [31] }, status: 409, code: 'ROL_DUPLICADO',
+    }),
+    peticion('422 · campos vacíos y sin permisos', 'POST', '/roles', {
+        body: { nombreRol: '', permisos: [] }, status: 422, code: 'VALIDACION',
+        tests: [`pm.test('details por campo', () => pm.expect(pm.response.json().error.details).to.have.keys('nombreRol', 'permisos'));`],
+    }),
+    peticion('422 · nombre de más de 40 caracteres', 'POST', '/roles', {
+        body: { nombreRol: 'x'.repeat(41), permisos: [31] }, status: 422, code: 'VALIDACION',
+    }),
+    peticion('422 · permiso inexistente', 'POST', '/roles', {
+        body: { nombreRol: 'Asistente', permisos: [31, 999] }, status: 422, code: 'PERMISO_NO_EXISTE',
+    }),
+], 'RF-ROL-01 · RF-ROL-02 · RF-ROL-15 · RN-02');
+
+const hu03y05 = carpeta('HU-03 / HU-05 · Listar y buscar roles', [
+    peticion('200 · listado paginado', 'GET', '/roles', {
+        status: 200,
+        tests: [`pm.test('meta de paginación', () => pm.expect(pm.response.json().meta).to.eql({ page: 1, limit: 10, total: 6 }));`],
+    }),
+    peticion('200 · página 2 de 2 en 2', 'GET', '/roles?page=2&limit=2', {
+        status: 200,
+        tests: [`pm.test('2 filas de la página 2', () => { const b = pm.response.json(); pm.expect(b.data).to.have.lengthOf(2); pm.expect(b.meta.page).to.eql(2); });`],
+    }),
+    peticion('200 · buscar «aux» activos', 'GET', '/roles?q=aux&estado=activo', {
+        status: 200,
+        tests: [`pm.test('solo AUXILIAR', () => pm.expect(pm.response.json().data.map(r => r.nombreRol)).to.eql(['AUXILIAR']));`],
+    }),
+    peticion('200 · sin coincidencias', 'GET', '/roles?q=zzz', {
+        status: 200,
+        tests: [`pm.test('data vacía y total 0', () => { const b = pm.response.json(); pm.expect(b.data).to.eql([]); pm.expect(b.meta.total).to.eql(0); });`],
+    }),
+    peticion('422 · estado inválido', 'GET', '/roles?estado=borrado', { status: 422, code: 'VALIDACION' }),
+], 'RF-ROL-06 · RF-ROL-08');
+
+const hu04 = carpeta('HU-04 · Detalle de un rol', [
+    peticion('200 · detalle con usuarios y módulos', 'GET', '/roles/{{idRol}}', {
+        status: 200,
+        tests: [datos, `pm.test('trae usuarios, módulos y updatedAt', () => pm.expect(d).to.include.keys('usuarios', 'modulos', 'totalUsuariosActivos', 'updatedAt'));`],
+    }),
+    peticion('404 · rol inexistente', 'GET', '/roles/999', { status: 404, code: 'ROL_NO_EXISTE' }),
+    peticion('422 · id no numérico', 'GET', '/roles/abc', { status: 422, code: 'VALIDACION' }),
+], 'RF-ROL-07');
+
+const hu02 = carpeta('HU-02 · Editar un rol', [
+    peticion('200 · editar con la versión leída', 'PUT', '/roles/{{idRol}}', {
+        body: { nombreRol: 'Higienista oral', descripcion: 'Profilaxis', updatedAt: '{{updatedAt}}' },
+        status: 200,
+        tests: [
+            datos,
+            `pm.test('updatedAt cambió', () => pm.expect(d.updatedAt).to.not.eql(pm.collectionVariables.get('updatedAt')));`,
+            `pm.collectionVariables.set('updatedAtViejo', pm.collectionVariables.get('updatedAt'));`,
+            `pm.collectionVariables.set('updatedAt', d.updatedAt);`,
+        ],
+    }),
+    peticion('409 · otro usuario lo modificó (versión vieja)', 'PUT', '/roles/{{idRol}}', {
+        body: { nombreRol: 'Higienista B', updatedAt: '{{updatedAtViejo}}' }, status: 409, code: 'DATOS_DESACTUALIZADOS',
+    }),
+    peticion('422 · sin updatedAt', 'PUT', '/roles/{{idRol}}', {
+        body: { nombreRol: 'Higienista C' }, status: 422, code: 'VALIDACION',
+    }),
+    peticion('409 · nombre duplicado', 'PUT', '/roles/{{idRol}}', {
+        body: { nombreRol: 'Recepcionista', updatedAt: '{{updatedAt}}' }, status: 409, code: 'ROL_DUPLICADO',
+    }),
+    peticion('409 · renombrar un rol base', 'PUT', '/roles/2', {
+        body: { nombreRol: 'Recepción', updatedAt: '{{updatedAt}}' }, status: 409, code: 'ROL_BASE',
+    }),
+    peticion('409 · quitarle roles.* al ADMINISTRADOR (RN-25)', 'PUT', '/roles/1', {
+        body: { nombreRol: 'ADMINISTRADOR', permisos: [31], updatedAt: '{{updatedAt}}' }, status: 409, code: 'PERMISO_PROTEGIDO',
+    }),
+], 'RF-ROL-03 · RF-ROL-04 · RF-ROL-05 · RN-01 · RN-25');
+
+const hu08y10 = carpeta('HU-08 / HU-10 · Asignar y listar permisos del rol', [
+    peticion('200 · reemplazar permisos', 'PUT', '/roles/{{idRol}}/permisos', {
+        body: { permisos: [31, 32, 21] },
+        status: 200,
+        tests: [`pm.test('3 permisos en 2 módulos', () => { const d = pm.response.json().data; pm.expect(d.map(g => g.modulo)).to.eql(['citas', 'pacientes']); });`],
+    }),
+    peticion('422 · sin ningún permiso', 'PUT', '/roles/{{idRol}}/permisos', { body: { permisos: [] }, status: 422, code: 'VALIDACION' }),
+    peticion('409 · ADMINISTRADOR sin roles.* (RN-25)', 'PUT', '/roles/1/permisos', {
+        body: { permisos: [31] }, status: 409, code: 'PERMISO_PROTEGIDO',
+    }),
+    peticion('200 · permisos del rol agrupados (HU-10)', 'GET', '/roles/{{idRol}}/permisos', {
+        status: 200,
+        tests: [`pm.test('agrupados por módulo', () => pm.expect(pm.response.json().data[0]).to.have.keys('modulo', 'permisos'));`],
+    }),
+], 'RF-ROL-14 · RF-ROL-15 · RF-ROL-18 · RN-02 · RN-25');
+
+const hu09 = carpeta('HU-09 · Retirar un permiso', [
+    peticion('200 · retirar pacientes.ver', 'DELETE', '/roles/{{idRol}}/permisos/21', {
+        status: 200,
+        tests: [`pm.test('data = { eliminado: true }', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));`],
+    }),
+    peticion('404 · permiso no asignado', 'DELETE', '/roles/{{idRol}}/permisos/40', { status: 404, code: 'PERMISO_NO_ASIGNADO' }),
+    peticion('409 · roles.ver del ADMINISTRADOR (RN-25)', 'DELETE', '/roles/1/permisos/1', { status: 409, code: 'PERMISO_PROTEGIDO' }),
+    peticion('200 · retirar citas.crear', 'DELETE', '/roles/{{idRol}}/permisos/32', { status: 200 }),
+    peticion('409 · retirar el último permiso (RN-02)', 'DELETE', '/roles/{{idRol}}/permisos/31', { status: 409, code: 'ULTIMO_PERMISO' }),
+], 'RF-ROL-16 · RF-ROL-17 · RN-02 · RN-25');
+
+const hu06 = carpeta('HU-06 · Cambiar el estado', [
+    peticion('409 · inactivar un rol base', 'PATCH', '/roles/2/estado', { body: { estado: 'INACTIVO' }, status: 409, code: 'ROL_BASE' }),
+    peticion('200 · inactivar el rol', 'PATCH', '/roles/{{idRol}}/estado', {
+        body: { estado: 'inactivo' },
+        status: 200,
+        tests: [`pm.test('rol INACTIVO', () => pm.expect(pm.response.json().data.rol.estado).to.eql('INACTIVO'));`,
+            `pm.collectionVariables.set('updatedAt', pm.response.json().data.rol.updatedAt);`],
+    }),
+    peticion('409 · mismo estado', 'PATCH', '/roles/{{idRol}}/estado', { body: { estado: 'INACTIVO' }, status: 409, code: 'MISMO_ESTADO' }),
+    peticion('409 · editar un rol inactivo', 'PUT', '/roles/{{idRol}}', {
+        body: { nombreRol: 'Higienista oral', updatedAt: '{{updatedAt}}' }, status: 409, code: 'ROL_INACTIVO',
+    }),
+    peticion('422 · estado inválido', 'PATCH', '/roles/{{idRol}}/estado', { body: { estado: 'PAUSADO' }, status: 422, code: 'VALIDACION' }),
+    peticion('200 · activar el rol', 'PATCH', '/roles/{{idRol}}/estado', {
+        body: { estado: 'ACTIVO' }, status: 200,
+        tests: [`pm.test('rol ACTIVO', () => pm.expect(pm.response.json().data.rol.estado).to.eql('ACTIVO'));`],
+    }),
+], 'RF-ROL-09 · RF-ROL-10 · RF-ROL-11 · RN-01 · RN-03');
+
+const hu07 = carpeta('HU-07 · Eliminar un rol', [
+    peticion('409 · eliminar un rol base', 'DELETE', '/roles/1', { status: 409, code: 'ROL_BASE' }),
+    peticion('200 · eliminar el rol sin usuarios', 'DELETE', '/roles/{{idRol}}', {
+        status: 200,
+        tests: [`pm.test('data = { eliminado: true }', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));`],
+    }),
+    peticion('404 · ya no existe', 'DELETE', '/roles/{{idRol}}', { status: 404, code: 'ROL_NO_EXISTE' }),
+], 'RF-ROL-12 · RF-ROL-13 · RN-01. El 409 ROL_CON_USUARIOS se prueba en la carpeta 002 (necesita asignar usuarios al rol).');
+
+// ------------------------------------------------------------------ 002 - Gestión de Usuarios
+const NUEVO_USUARIO = {
+    nombre: 'Valentina',
+    apellido: 'Ríos',
+    correo: 'Valentina.Rios@gmail.com',
+    tipoDocumento: 'CC',
+    numeroDocumento: '1040555001',
+    celular: '3105550001',
+    direccion: 'Calle 5 # 6-07',
+    ciudad: 'Rionegro',
+    idRol: 3,
+    contrasena: 'Segura2026',
+};
+const ADMIN_SEMILLA = {
+    nombre: 'Laura', apellido: 'Gómez', correo: 'admin@dentalcare.com', tipoDocumento: 'CC', numeroDocumento: '1010101001',
+    celular: '3009990001', direccion: 'Carrera 50 # 49-20', ciudad: 'Rionegro', idRol: 1,
+};
+const SOFIA_SEMILLA = {
+    nombre: 'Sofía', apellido: 'López', correo: 'dra.sofia@dentalcare.com', tipoDocumento: 'CC', numeroDocumento: '1010101004',
+    celular: '3009990004', direccion: 'Calle 43 # 55-08', ciudad: 'Rionegro', idRol: 3,
+};
+const PACIENTE_SEMILLA = {
+    nombre: 'Andrés', apellido: 'Galvis', correo: 'andres.galvis@gmail.com', tipoDocumento: 'CC', numeroDocumento: '1036000101',
+    celular: '3001110001', direccion: 'Calle 10 # 43-12', ciudad: 'Rionegro',
+};
+const EDICION_NUEVO = { ...NUEVO_USUARIO, contrasena: undefined };
+const sinContrasena = "pm.test('sin datos de autenticación', () => pm.expect(pm.response.text()).to.not.match(/contrasena|password|\\$2[aby]\\$/i));";
+
+const u_seguridad = carpeta('Seguridad (401 · 403)', [
+    peticion('401 · sin token', 'GET', '/usuarios', { auth: null, status: 401, code: 'TOKEN_REQUERIDO' }),
+    peticion('403 · paciente sin usuarios.ver', 'GET', '/usuarios', { auth: 'paciente', status: 403, code: 'SIN_PERMISO' }),
+    peticion('403 · recepcionista sin usuarios.crear', 'POST', '/usuarios', {
+        auth: 'recepcion', body: NUEVO_USUARIO, status: 403, code: 'SIN_PERMISO',
+    }),
+], 'RNF-SEG-04 · permisos por actor (research R-02)');
+
+const u_hu11 = carpeta('HU-11 · Registrar un usuario', [
+    peticion('201 · registrar Valentina (especialista)', 'POST', '/usuarios', {
+        body: NUEVO_USUARIO,
+        status: 201,
+        tests: [
+            datos,
+            "pm.test('activo, correo en minúsculas', () => { pm.expect(d.estado).to.eql('ACTIVO'); pm.expect(d.correo).to.eql('valentina.rios@gmail.com'); });",
+            sinContrasena,
+            "pm.collectionVariables.set('idUsuario', d.idUsuario);",
+            "pm.collectionVariables.set('updatedAtUsuario', d.updatedAt);",
+        ],
+    }),
+    peticion('409 · correo y documento ya registrados', 'POST', '/usuarios', {
+        body: { ...NUEVO_USUARIO, correo: 'ADMIN@dentalcare.com', numeroDocumento: '1036000101', celular: '3229998888' },
+        status: 409, code: 'DUPLICADO',
+        tests: ["pm.test('indica cuáles', () => pm.expect(Object.keys(pm.response.json().error.details).sort()).to.eql(['correo', 'numeroDocumento']));"],
+    }),
+    peticion('422 · campos vacíos y sin rol', 'POST', '/usuarios', {
+        body: { nombre: 'Sin datos' }, status: 422, code: 'VALIDACION',
+        tests: ["pm.test('señala idRol y contrasena', () => pm.expect(pm.response.json().error.details).to.include.keys('idRol', 'contrasena'));"],
+    }),
+    peticion('422 · contraseña sin mayúscula ni número', 'POST', '/usuarios', {
+        body: { ...NUEVO_USUARIO, correo: 'otra@x.co', numeroDocumento: '55555', celular: '3101112222', contrasena: 'debilsiempre' },
+        status: 422, code: 'VALIDACION',
+    }),
+], 'RF-USR-01 · RF-USR-02 · RN-04');
+
+const u_hu12y13 = carpeta('HU-12 / HU-13 · Listar y buscar usuarios', [
+    peticion('200 · listado (recepcionista)', 'GET', '/usuarios', {
+        auth: 'recepcion', status: 200,
+        tests: [
+            "pm.test('7 usuarios paginados', () => pm.expect(pm.response.json().meta).to.eql({ page: 1, limit: 10, total: 7 }));",
+            sinContrasena,
+        ],
+    }),
+    peticion('200 · página 2 de 4 en 4', 'GET', '/usuarios?page=2&limit=4', {
+        status: 200,
+        tests: ["pm.test('3 filas', () => pm.expect(pm.response.json().data).to.have.lengthOf(3));"],
+    }),
+    peticion('200 · buscar «1036»', 'GET', '/usuarios?q=1036', {
+        auth: 'recepcion', status: 200,
+        tests: ["pm.test('solo los 2 pacientes', () => pm.expect(pm.response.json().data.map(u => u.idUsuario).sort()).to.eql([16, 17]));"],
+    }),
+    peticion('200 · filtrar inactivos', 'GET', '/usuarios?estado=inactivo', {
+        status: 200,
+        tests: ["pm.test('solo Sofía', () => pm.expect(pm.response.json().data.map(u => u.idUsuario)).to.eql([4]));"],
+    }),
+    peticion('200 · sin coincidencias', 'GET', '/usuarios?q=zzz', {
+        status: 200,
+        tests: ["pm.test('data vacía y total 0', () => { const b = pm.response.json(); pm.expect(b.data).to.eql([]); pm.expect(b.meta.total).to.eql(0); });"],
+    }),
+    peticion('422 · estado inválido', 'GET', '/usuarios?estado=borrado', { status: 422, code: 'VALIDACION' }),
+], 'RF-USR-03 · RF-USR-04');
+
+const u_hu14 = carpeta('HU-14 · Detalle de un usuario', [
+    peticion('200 · detalle sin contraseña', 'GET', '/usuarios/{{idUsuario}}', {
+        auth: 'recepcion', status: 200,
+        tests: [datos, "pm.test('trae datos personales y rol', () => pm.expect(d).to.include.keys('numeroDocumento', 'celular', 'direccion', 'ciudad', 'nombreRol'));", sinContrasena],
+    }),
+    peticion('404 · usuario inexistente', 'GET', '/usuarios/999', { status: 404, code: 'USUARIO_NO_EXISTE' }),
+    peticion('422 · id no numérico', 'GET', '/usuarios/abc', { status: 422, code: 'VALIDACION' }),
+], 'RF-USR-05');
+
+const u_hu15 = carpeta('HU-15 · Editar un usuario', [
+    peticion('200 · cambiar celular y ciudad', 'PUT', '/usuarios/{{idUsuario}}', {
+        auth: 'recepcion',
+        body: { ...EDICION_NUEVO, celular: '3125550099', ciudad: 'Medellín', updatedAt: '{{updatedAtUsuario}}' },
+        status: 200,
+        tests: [
+            datos,
+            "pm.test('datos actualizados', () => { pm.expect(d.celular).to.eql('3125550099'); pm.expect(d.ciudad).to.eql('Medellín'); });",
+            "pm.collectionVariables.set('updatedAtUsuarioViejo', pm.collectionVariables.get('updatedAtUsuario'));",
+            "pm.collectionVariables.set('updatedAtUsuario', d.updatedAt);",
+        ],
+    }),
+    peticion('409 · formulario desactualizado', 'PUT', '/usuarios/{{idUsuario}}', {
+        body: { ...EDICION_NUEVO, ciudad: 'Guarne', updatedAt: '{{updatedAtUsuarioViejo}}' }, status: 409, code: 'DATOS_DESACTUALIZADOS',
+    }),
+    peticion('409 · correo de otro usuario', 'PUT', '/usuarios/{{idUsuario}}', {
+        body: { ...EDICION_NUEVO, correo: 'admin@dentalcare.com', updatedAt: '{{updatedAtUsuario}}' }, status: 409, code: 'DUPLICADO',
+    }),
+    peticion('403 · recepcionista cambia el rol (RN-26)', 'PUT', '/usuarios/{{idUsuario}}', {
+        auth: 'recepcion', body: { ...EDICION_NUEVO, idRol: 1, updatedAt: '{{updatedAtUsuario}}' }, status: 403, code: 'SIN_PERMISO',
+    }),
+    peticion('409 · quitarle el rol al único administrador (RN-27)', 'PUT', '/usuarios/1', {
+        body: { ...ADMIN_SEMILLA, idRol: 2, updatedAt: '{{updatedAtUsuario}}' }, status: 409, code: 'ULTIMO_ADMINISTRADOR',
+    }),
+    peticion('409 · editar un usuario inactivo', 'PUT', '/usuarios/4', {
+        body: { ...SOFIA_SEMILLA, updatedAt: '{{updatedAtUsuario}}' }, status: 409, code: 'USUARIO_INACTIVO',
+    }),
+    peticion('422 · campo vacío', 'PUT', '/usuarios/{{idUsuario}}', {
+        body: { ...EDICION_NUEVO, apellido: '', updatedAt: '{{updatedAtUsuario}}' }, status: 422, code: 'VALIDACION',
+    }),
+], 'RF-USR-06 · RF-USR-07 · RN-04 · RN-05 · RN-26 · RN-27');
+
+const u_hu16 = carpeta('HU-16 · Cambiar el estado', [
+    peticion('200 · inactivar a Roberto (recepcionista)', 'PATCH', '/usuarios/3/estado', {
+        auth: 'recepcion', body: { estado: 'inactivo' }, status: 200,
+        tests: ["pm.test('INACTIVO', () => pm.expect(pm.response.json().data.estado).to.eql('INACTIVO'));"],
+    }),
+    peticion('401 · el inactivado ya no puede actuar (FR-009)', 'GET', '/usuarios/me', { auth: 'especialista', status: 401, code: 'SESION_INVALIDA' }),
+    peticion('409 · mismo estado', 'PATCH', '/usuarios/3/estado', { body: { estado: 'INACTIVO' }, status: 409, code: 'MISMO_ESTADO' }),
+    peticion('200 · reactivar a Roberto', 'PATCH', '/usuarios/3/estado', { auth: 'recepcion', body: { estado: 'ACTIVO' }, status: 200 }),
+    peticion('200 · Roberto recupera el acceso', 'GET', '/usuarios/me', { auth: 'especialista', status: 200 }),
+    peticion('409 · inactivar al único administrador (RN-27)', 'PATCH', '/usuarios/1/estado', {
+        body: { estado: 'INACTIVO' }, status: 409, code: 'ULTIMO_ADMINISTRADOR',
+    }),
+    peticion('403 · recepcionista inactiva a un administrador (RN-26)', 'PATCH', '/usuarios/1/estado', {
+        auth: 'recepcion', body: { estado: 'INACTIVO' }, status: 403, code: 'SIN_PERMISO',
+    }),
+    peticion('422 · estado inválido', 'PATCH', '/usuarios/3/estado', { body: { estado: 'PAUSADO' }, status: 422, code: 'VALIDACION' }),
+], 'RF-USR-08 · RF-USR-09 · RN-26 · RN-27');
+
+const u_hu18 = carpeta('HU-18 · Mi perfil', [
+    peticion('200 · el paciente ve su perfil', 'GET', '/usuarios/me', {
+        auth: 'paciente', status: 200,
+        tests: [datos, "pm.test('es Andrés', () => pm.expect(d.idUsuario).to.eql(16));", "pm.collectionVariables.set('updatedAtPerfil', d.updatedAt);", sinContrasena],
+    }),
+    peticion('200 · edita celular y dirección; rol y estado no cambian', 'PUT', '/usuarios/me', {
+        auth: 'paciente',
+        body: { ...PACIENTE_SEMILLA, celular: '3135550016', direccion: 'Carrera 1 # 2-03', idRol: 1, estado: 'INACTIVO', updatedAt: '{{updatedAtPerfil}}' },
+        status: 200,
+        tests: [datos, "pm.test('sigue PACIENTE y ACTIVO', () => { pm.expect(d.idRol).to.eql(4); pm.expect(d.estado).to.eql('ACTIVO'); pm.expect(d.celular).to.eql('3135550016'); });"],
+    }),
+    peticion('422 · campo vacío', 'PUT', '/usuarios/me', {
+        auth: 'paciente', body: { ...PACIENTE_SEMILLA, ciudad: '', updatedAt: '{{updatedAtPerfil}}' }, status: 422, code: 'VALIDACION',
+    }),
+], 'RF-USR-11');
+
+const u_hu17 = carpeta('HU-17 · Eliminar un usuario', [
+    peticion('409 · usuario activo', 'DELETE', '/usuarios/2', { status: 409, code: 'USUARIO_ACTIVO' }),
+    peticion('403 · recepcionista sin usuarios.eliminar', 'DELETE', '/usuarios/4', { auth: 'recepcion', status: 403, code: 'SIN_PERMISO' }),
+    peticion('200 · eliminar a Sofía (inactiva, sin pendientes)', 'DELETE', '/usuarios/4', {
+        status: 200,
+        tests: ["pm.test('data = { eliminado: true }', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));"],
+    }),
+    peticion('404 · ya no existe', 'DELETE', '/usuarios/4', { status: 404, code: 'USUARIO_NO_EXISTE' }),
+], 'RF-USR-10 · RN-05');
+
+const u_hu19 = carpeta('HU-19 · Reporte de usuarios', [
+    peticion('200 · reporte con totales', 'GET', '/reportes/usuarios', {
+        status: 200,
+        tests: [
+            datos,
+            "pm.test('totales coherentes', () => { pm.expect(d.totales.total).to.eql(d.usuarios.length); pm.expect(d.totales.porEstado.ACTIVO + d.totales.porEstado.INACTIVO).to.eql(d.totales.total); });",
+            sinContrasena,
+        ],
+    }),
+    peticion('200 · filtrado por rol PACIENTE', 'GET', '/reportes/usuarios?rol=4', {
+        status: 200,
+        tests: ["pm.test('2 pacientes', () => pm.expect(pm.response.json().data.totales.total).to.eql(2));"],
+    }),
+    peticion('200 · exportar CSV dentro del sobre C3', 'GET', '/reportes/usuarios?formato=csv', {
+        status: 200,
+        tests: ["pm.test('CSV con BOM y encabezados', () => { const d = pm.response.json().data; pm.expect(d.tipoContenido).to.eql('text/csv;charset=utf-8'); pm.expect(d.contenido.startsWith('\\uFEFFNombre;Apellido;')).to.be.true; });"],
+    }),
+    peticion('422 · PDF (lo imprime el frontend)', 'GET', '/reportes/usuarios?formato=pdf', { status: 422, code: 'FORMATO_NO_SOPORTADO' }),
+    peticion('403 · recepcionista', 'GET', '/reportes/usuarios', { auth: 'recepcion', status: 403, code: 'SIN_PERMISO' }),
+], 'RF-USR-12');
+
+const u_roles = carpeta('Integración con la spec 001', [
+    peticion('201 · asignar un usuario al rol AUXILIAR', 'POST', '/usuarios', {
+        body: { ...NUEVO_USUARIO, correo: 'auxiliar@dentalcare.com', numeroDocumento: '1040555002', celular: '3105550002', idRol: 5 },
+        status: 201,
+    }),
+    peticion('409 · eliminar un rol con usuarios (RN-03)', 'DELETE', '/roles/5', { status: 409, code: 'ROL_CON_USUARIOS' }),
+], 'Cierra el escenario HU-07 esc. 2 de la spec 001 en Postman.');
+
+// ------------------------------------------------------------------ scripts de colección
+const firmarJwt = [
+    '// Firma JWT HS256 con jwtSecret (el mismo JWT_SECRET de BACKEND/.env). Nunca guarde tokens ni el secreto en el repositorio.',
+    '(() => { // función autoejecutable: Newman reutiliza el contexto entre peticiones',
+    "const CryptoJS = require('crypto-js');",
+    "const secreto = pm.variables.get('jwtSecret');",
+    "if (!secreto || secreto.startsWith('COPIE_AQUI')) { throw new Error('Defina jwtSecret en el entorno (valor de JWT_SECRET en BACKEND/.env)'); }",
+    "const b64url = (palabras) => CryptoJS.enc.Base64.stringify(palabras).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+    "const json = (obj) => b64url(CryptoJS.enc.Utf8.parse(JSON.stringify(obj)));",
+    'function firmar(sub, segundos) {',
+    '    const ahora = Math.floor(Date.now() / 1000);',
+    "    const datos = json({ alg: 'HS256', typ: 'JWT' }) + '.' + json({ sub, iat: ahora, exp: ahora + segundos });",
+    "    return datos + '.' + b64url(CryptoJS.HmacSHA256(datos, secreto));",
+    '}',
+    "pm.collectionVariables.set('tokenAdmin', firmar(Number(pm.variables.get('idUsuarioAdmin')), 3600));",
+    "pm.collectionVariables.set('tokenRecepcion', firmar(Number(pm.variables.get('idUsuarioRecepcion')), 3600));",
+    "pm.collectionVariables.set('tokenEspecialista', firmar(Number(pm.variables.get('idUsuarioEspecialista')), 3600));",
+    "pm.collectionVariables.set('tokenPaciente', firmar(Number(pm.variables.get('idUsuarioPaciente')), 3600));",
+    "pm.collectionVariables.set('tokenVencido', firmar(Number(pm.variables.get('idUsuarioAdmin')), -60));",
+    '})();',
+];
+const contratoC3 = [
+    "pm.test('Contrato C3: { ok, data, meta, error }', () => {",
+    '    const b = pm.response.json();',
+    "    pm.expect(Object.keys(b).sort()).to.eql(['data', 'error', 'meta', 'ok']);",
+    "    if (b.ok) { pm.expect(b.error).to.eql(null); } else { pm.expect(b.data).to.eql(null); pm.expect(b.error).to.include.keys('code', 'message'); }",
+    '});',
+];
+
+const coleccion = {
+    info: {
+        name: 'DentalCare API',
+        description:
+            'Colección de pruebas C8 de DentalCare (API REST /api/v1, sobre C3 { ok, data, meta, error }).\n\n' +
+            '**Uso**: importe la colección y el entorno, ponga en `jwtSecret` el valor de `JWT_SECRET` de `BACKEND/.env` ' +
+            '(no lo suba a Git) y recargue la base con `npm run db:cargar`: las carpetas dependen de la semilla y se ejecutan en orden.\n\n' +
+            '**Newman**: `cd BACKEND && npm run test:postman` (recrea dentalcare_test, levanta la API y ejecuta la colección).',
+        schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
+    },
+    event: [
+        { listen: 'prerequest', script: { type: 'text/javascript', exec: firmarJwt } },
+        { listen: 'test', script: { type: 'text/javascript', exec: contratoC3 } },
+    ],
+    variable: [
+        { key: 'tokenAdmin', value: '' },
+        { key: 'tokenPaciente', value: '' },
+        { key: 'tokenVencido', value: '' },
+        { key: 'idRol', value: '' },
+        { key: 'updatedAt', value: '' },
+        { key: 'updatedAtViejo', value: '' },
+        { key: 'tokenRecepcion', value: '' },
+        { key: 'tokenEspecialista', value: '' },
+        { key: 'idUsuario', value: '' },
+        { key: 'updatedAtUsuario', value: '' },
+        { key: 'updatedAtUsuarioViejo', value: '' },
+        { key: 'updatedAtPerfil', value: '' },
+    ],
+    item: [
+        carpeta('001 - Roles y Permisos', [seguridad, hu08catalogo, hu01, hu03y05, hu04, hu02, hu08y10, hu09, hu06, hu07],
+            'Spec 001 · HU-01..HU-10 · contrato: specs/001-roles-permisos/contracts/roles-permisos.api.md'),
+        carpeta('002 - Gestión de Usuarios', [u_seguridad, u_hu11, u_hu12y13, u_hu14, u_hu15, u_hu16, u_hu18, u_hu17, u_hu19, u_roles],
+            'Spec 002 · HU-11..HU-19 · contrato: specs/002-gestion-usuarios/contracts/usuarios.api.md'),
+    ],
+};
+
+const entorno = {
+    name: 'DentalCare · local',
+    values: [
+        { key: 'baseUrl', value: 'http://localhost:3000/api/v1', type: 'default', enabled: true },
+        { key: 'jwtSecret', value: 'COPIE_AQUI_EL_JWT_SECRET_DE_BACKEND_ENV', type: 'secret', enabled: true },
+        { key: 'idUsuarioAdmin', value: '1', type: 'default', enabled: true },
+        { key: 'idUsuarioRecepcion', value: '2', type: 'default', enabled: true },
+        { key: 'idUsuarioEspecialista', value: '3', type: 'default', enabled: true },
+        { key: 'idUsuarioPaciente', value: '16', type: 'default', enabled: true },
+    ],
+    _postman_variable_scope: 'environment',
+};
+
+fs.mkdirSync(path.join(raiz, 'postman'), { recursive: true });
+fs.writeFileSync(path.join(raiz, 'postman', 'DentalCare.postman_collection.json'), JSON.stringify(coleccion, null, 2) + '\n');
+fs.writeFileSync(path.join(raiz, 'postman', 'DentalCare.postman_environment.json'), JSON.stringify(entorno, null, 2) + '\n');
+const contar = (items) => items.reduce((n, i) => n + (i.item ? contar(i.item) : 1), 0);
+console.log(`Colección generada: ${contar(coleccion.item)} peticiones`);
