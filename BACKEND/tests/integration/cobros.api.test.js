@@ -385,6 +385,19 @@ describe('US7 · comprobante en PDF (HU-84, FR-014, FR-015, FR-022)', () => {
         esperarError(await api.get('/cobros/1/pdf', ESPECIALISTA), 403, 'SIN_PERMISO');
     });
 
+    test('FR-014: un comprobante largo (20 tratamientos y 12 cuotas) salta de página y repite el encabezado', async () => {
+        const filas = Array.from({ length: 15 }, (_, i) => [`Tratamiento de prueba ${i + 1}`, 10000 * (i + 1)]);
+        await db.ejecutarConsulta('INSERT INTO TRATAMIENTO (nombre, precio) VALUES ?', [filas]);
+        const ids = (await db.ejecutarConsulta("SELECT id_tratamiento FROM TRATAMIENTO WHERE estado = 'ACTIVO' ORDER BY id_tratamiento")).map((f) => f.id_tratamiento);
+        const cobro = (await api.post('/cobros', { idPaciente: 1, formaPago: 'PLAN_PAGO', tratamientos: ids.slice(0, 20).map((idTratamiento) => ({ idTratamiento })) })).body.data;
+        expect(cobro.detalle).toHaveLength(20);
+        expect((await api.post(`/cobros/${cobro.idCobro}/plan-pago`, { numeroCuotas: 12, periodicidad: 'MENSUAL' })).status).toBe(201);
+
+        const t = texto(await pdf(`/cobros/${cobro.idCobro}/pdf`));
+        expect(t).toContain('/Count 2');
+        expect(t.match(/\(Comprobante de cobro\) Tj/g)).toHaveLength(2);
+    });
+
     test('FR-022: comprobante de cada abono con su distribución; anulado con su marca; inexistentes -> 404 en el sobre', async () => {
         const abono = texto(await pdf('/pagos/5/pdf'));
         expect(abono).toContain('Comprobante de pago');

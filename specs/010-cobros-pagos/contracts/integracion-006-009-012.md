@@ -17,7 +17,7 @@ Son todas propias, sección «Spec 010 · Cobros» de `schema.sql`: COBRO, COBRO
 
 ## 2. Puerto `pacientes`: ampliado por la 010 (dueña: 006)
 
-La 010 **no** lee PACIENTE ni USUARIO directamente. Usa el puerto de la 008 con estos cambios **aditivos**:
+La 010 obtiene los datos del paciente (validar que esté activo, contacto para la cartera, documento para el PDF) por el puerto de la 008. La única excepción es la de la 008: el listado y la búsqueda de cobros (`cobro.model`) unen `PACIENTE → USUARIO` en SQL **solo por las columnas del contrato** (`id_paciente`, `id_usuario`) para mostrar el nombre y buscar por nombre o documento sin N+1. Si la 006 conserva esas columnas, nada cambia. El puerto lleva estos cambios **aditivos**:
 
 | Método | Devuelve | Cambio |
 |---|---|---|

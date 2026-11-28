@@ -17,7 +17,7 @@ La 010 usa los mismos mecanismos que ya existen. No crea mecanismos nuevos.
 | 010 ← **009** | — | No necesita HISTORIA_CLINICA. Si la 009 marca citas REALIZADAS al registrar la consulta, la 010 las ve sin cambios. |
 | 010 → **012** | Contrato de datos | Los ingresos excluyen los cobros ANULADOS (RN-22). Las reglas de consulta quedan en el contrato §4. |
 
-**Alternativa descartada**: Leer USUARIO y PACIENTE directamente desde `cobro.model`. Chocaría con la 006, que amplía PACIENTE.
+**Alternativa descartada**: Leer todos los datos del paciente directamente desde `cobro.model`. Chocaría con la 006, que amplía PACIENTE. **Excepción, igual que en la 008**: el listado y la búsqueda (HU-81, HU-82) unen PACIENTE → USUARIO solo por las columnas del contrato (`id_paciente`, `id_usuario`) para el nombre y el documento, porque filtrar por nombre a través de un puerto obligaría a traer todos los pacientes.
 
 ## R-02 · Dinero en centavos (SC-001)
 

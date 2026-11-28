@@ -34,7 +34,8 @@ function codificar(texto) {
 /** Ancho aproximado del texto en puntos (para alinear a la derecha). */
 function anchoTexto(texto, tamano) {
     let total = 0;
-    for (const c of String(texto)) total += ANCHOS[c] ?? 556;
+    // Las mayúsculas de Helvetica miden ~667-778 (D, N, C, A…): con 556 las palabras en mayúsculas se salían del margen.
+    for (const c of String(texto)) total += ANCHOS[c] ?? (/[A-ZÁÉÍÓÚÑ]/.test(c) ? 700 : 556);
     return (total * tamano) / 1000;
 }
 

@@ -620,7 +620,7 @@ const t_hu53 = carpeta('HU-53 · Eliminar un tratamiento', [
         tests: ["pm.test('data = { eliminado: true }', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));"],
     }),
     peticion('404 · ya no existe', 'DELETE', '/tratamientos/{{idTratamiento}}', { status: 404, code: 'TRATAMIENTO_NO_EXISTE' }),
-], 'RF-TRT-05 · RN-13. El 409 TRATAMIENTO_EN_USO necesita citas o cobros (specs 008/010); por ahora se prueba en Jest con un verificador simulado.');
+], 'RF-TRT-05 · RN-13. El 409 TRATAMIENTO_EN_USO por cobros se prueba en la carpeta 010 (DELETE /tratamientos/5) y en Jest.');
 
 // ------------------------------------------------------------------ 008 - Citas
 // Fechas dinámicas (pre-request de la carpeta): {{fechaCita}} = miércoles hábil a 14 días o más
@@ -831,6 +831,285 @@ const carpetaCitas = {
     event: [{ listen: 'prerequest', script: { type: 'text/javascript', exec: fechasCitas } }],
 };
 
+// ------------------------------------------------------------------ 010 - Cobros y planes de pago
+// Corre después de la 008: usa la cita {{idCita}} que esa carpeta dejó REALIZADA y la semilla
+// (CB-000001..CB-000005; el siguiente número es CB-000006). Fechas relativas a hoy (Bogotá).
+const fechasCobros = [
+    '(() => {',
+    "const iso = (d) => d.toISOString().slice(0, 10);",
+    'const hoy = new Date(Date.now() - 5 * 3600 * 1000); // hora de Bogotá',
+    'const primera = new Date(hoy.getTime()); primera.setUTCDate(primera.getUTCDate() + 20);',
+    "pm.collectionVariables.set('fechaPrimeraCuota', iso(primera));",
+    '})();',
+];
+
+/** Petición de un PDF: sin las pruebas de JSON (la de C3 de la colección también lo omite). */
+function peticionPdf(nombre, ruta, { auth = 'recepcion', contiene = [] } = {}) {
+    const exec = [
+        "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+        "pm.test('application/pdf', () => pm.expect(pm.response.headers.get('Content-Type')).to.eql('application/pdf'));",
+        "pm.test('empieza por %PDF-1.4', () => pm.expect(pm.response.text().slice(0, 8)).to.eql('%PDF-1.4'));",
+        ...contiene.map((t) => `pm.test('contiene «${t}»', () => pm.expect(pm.response.text()).to.include('${t}'));`),
+    ];
+    return {
+        name: nombre,
+        request: { method: 'GET', header: [{ key: 'Authorization', value: `Bearer ${TOKENS[auth]}` }], url: `{{baseUrl}}${ruta}` },
+        event: [{ listen: 'test', script: { type: 'text/javascript', exec } }],
+    };
+}
+
+const EJEMPLO_PLAN = {
+    idPaciente: 2, descuento: 30000, formaPago: 'PLAN_PAGO',
+    tratamientos: [{ idTratamiento: 5 }, { idTratamiento: 4, cantidad: 2 }, { idTratamiento: 3, cantidad: 2 }, { idTratamiento: 1 }],
+};
+const CONTADO = (extra = {}) => ({ idPaciente: 1, tratamientos: [{ idTratamiento: 3 }], formaPago: 'CONTADO', pagos: [{ metodo: 'EFECTIVO', valor: 90000 }], ...extra });
+
+const p_hu78 = carpeta('HU-78 · Registrar un cobro', [
+    peticion('201 · contado en efectivo (total del servidor)', 'POST', '/cobros', {
+        auth: 'recepcion', body: CONTADO({ tratamientos: [{ idTratamiento: 3, precioUnitario: 1 }] }), status: 201,
+        tests: [
+            datos,
+            "pm.test('CB-000006 PAGADO por 90.000', () => { pm.expect(d.numero).to.eql('CB-000006'); pm.expect(d.estado).to.eql('PAGADO'); pm.expect(d.total).to.eql(90000); pm.expect(d.saldo).to.eql(0); });",
+            "pm.collectionVariables.set('idCobroContado', d.idCobro);",
+        ],
+    }),
+    peticion('201 · dos métodos de pago (caso límite)', 'POST', '/cobros', {
+        auth: 'recepcion', status: 201,
+        body: CONTADO({ tratamientos: [{ idTratamiento: 3, cantidad: 2 }], pagos: [{ metodo: 'EFECTIVO', valor: 80000 }, { metodo: 'TARJETA', valor: 100000, referencia: 'VOUCHER-1' }] }),
+        tests: [datos, "pm.test('2 pagos, total 180.000', () => { pm.expect(d.pagos).to.have.length(2); pm.expect(d.total).to.eql(180000); });"],
+    }),
+    peticion('201 · a plazos: 2.400.000 PENDIENTE (HU-86)', 'POST', '/cobros', {
+        auth: 'recepcion', body: EJEMPLO_PLAN, status: 201,
+        tests: [
+            datos,
+            "pm.test('PENDIENTE y ofrece crear el plan', () => { pm.expect(d.total).to.eql(2400000); pm.expect(d.estado).to.eql('PENDIENTE'); pm.expect(d.acciones.crearPlan).to.eql(true); });",
+            "pm.collectionVariables.set('idCobroPlan', d.idCobro);",
+        ],
+    }),
+    peticion('201 · otro a plazos (endodoncia, 350.000)', 'POST', '/cobros', {
+        auth: 'recepcion', body: { idPaciente: 1, tratamientos: [{ idTratamiento: 4 }], formaPago: 'PLAN_PAGO' }, status: 201,
+        tests: [datos, "pm.collectionVariables.set('idCobroPlan2', d.idCobro);"],
+    }),
+    peticion('422 · descuento mayor que el subtotal', 'POST', '/cobros', {
+        auth: 'recepcion', body: CONTADO({ descuento: 100000 }), status: 422, code: 'VALIDACION',
+        tests: ["pm.test('details.descuento', () => pm.expect(pm.response.json().error.details).to.have.property('descuento'));"],
+    }),
+    peticion('422 · los pagos no suman el total', 'POST', '/cobros', {
+        auth: 'recepcion', body: CONTADO({ pagos: [{ metodo: 'EFECTIVO', valor: 80000 }] }), status: 422, code: 'PAGOS_NO_CUADRAN',
+        tests: ["pm.test('total y pagado', () => pm.expect(pm.response.json().error.details).to.eql({ total: 90000, pagado: 80000 }));"],
+    }),
+    peticion('422 · tarjeta sin referencia', 'POST', '/cobros', {
+        auth: 'recepcion', body: CONTADO({ pagos: [{ metodo: 'TARJETA', valor: 90000 }] }), status: 422, code: 'VALIDACION',
+    }),
+    peticion('404 · paciente inexistente', 'POST', '/cobros', { auth: 'recepcion', body: CONTADO({ idPaciente: 999 }), status: 404, code: 'PACIENTE_NO_EXISTE' }),
+    peticion('403 · el especialista no cobra', 'POST', '/cobros', { auth: 'especialista', body: CONTADO(), status: 403, code: 'SIN_PERMISO' }),
+], 'RF-PAG-01..03 · FR-001..FR-003');
+
+const p_hu79 = carpeta('HU-79 · La cita del cobro', [
+    peticion('200 · citas realizadas sin cobrar', 'GET', '/pacientes/1/citas?estado=REALIZADA&cobrada=false', {
+        auth: 'recepcion', status: 200,
+        tests: [
+            "const c = pm.response.json().data.find((x) => x.idCita === Number(pm.collectionVariables.get('idCita')));",
+            "pm.test('la cita realizada en la carpeta 008 está por cobrar', () => { pm.expect(c).to.be.an('object'); pm.expect(c.cobro).to.eql({ cobrada: false }); });",
+            "pm.collectionVariables.set('totalCita', c.total);",
+        ],
+    }),
+    peticion('201 · cobrar la cita (carga sus tratamientos)', 'POST', '/cobros', {
+        auth: 'recepcion', status: 201,
+        rawBody: '{\n  "idPaciente": 1,\n  "idCita": {{idCita}},\n  "formaPago": "CONTADO",\n  "pagos": [{ "metodo": "EFECTIVO", "valor": {{totalCita}} }]\n}',
+        tests: [datos, "pm.test('ligado a la cita', () => { pm.expect(d.cita.idCita).to.eql(Number(pm.collectionVariables.get('idCita'))); pm.expect(d.detalle.length).to.be.at.least(1); });"],
+    }),
+    peticion('409 · la cita ya fue cobrada (RN-20)', 'POST', '/cobros', {
+        auth: 'recepcion', status: 409, code: 'CITA_YA_COBRADA',
+        rawBody: '{ "idPaciente": 1, "idCita": {{idCita}}, "formaPago": "PLAN_PAGO" }',
+    }),
+    peticion('200 · la 008 la muestra cobrada', 'GET', '/citas/{{idCita}}', {
+        auth: 'recepcion', status: 200,
+        tests: ["pm.test('cobro.cobrada', () => pm.expect(pm.response.json().data.cobro.cobrada).to.eql(true));"],
+    }),
+    peticion('409 · una cita cancelada no se cobra', 'POST', '/cobros', {
+        auth: 'recepcion', body: { idPaciente: 2, idCita: 6, formaPago: 'PLAN_PAGO' }, status: 409, code: 'CITA_CANCELADA',
+    }),
+    peticion('409 · una cita pendiente no se cobra', 'POST', '/cobros', {
+        auth: 'recepcion', body: { idPaciente: 2, idCita: 2, formaPago: 'PLAN_PAGO' }, status: 409, code: 'CITA_NO_REALIZADA',
+    }),
+    peticion('422 · la cita es de otro paciente', 'POST', '/cobros', {
+        auth: 'recepcion', status: 422, code: 'VALIDACION', rawBody: '{ "idPaciente": 2, "idCita": {{idCita}}, "formaPago": "PLAN_PAGO" }',
+    }),
+    peticion('422 · las canceladas no se listan', 'GET', '/pacientes/1/citas?estado=CANCELADA', { auth: 'recepcion', status: 422, code: 'VALIDACION' }),
+], 'RF-PAG-04..06 · RN-20');
+
+const p_hu80 = carpeta('HU-80 · Tratamientos del cobro', [
+    peticion('200 · buscar «resina» entre los activos', 'GET', '/tratamientos?q=resina&estado=ACTIVO', {
+        auth: 'recepcion', status: 200,
+        tests: ["pm.test('Resina estética con precio', () => pm.expect(pm.response.json().data.map((t) => t.nombre)).to.include('Resina estética'));"],
+    }),
+    peticion('409 · un tratamiento cobrado no se elimina (RN-13)', 'DELETE', '/tratamientos/5', {
+        status: 409, code: 'TRATAMIENTO_EN_USO',
+        tests: ["pm.test('usado en cobros', () => pm.expect(pm.response.json().error.details.usos.map((u) => u.tipo)).to.include('cobros'));"],
+    }),
+    peticion('404 · tratamiento inexistente', 'POST', '/cobros', {
+        auth: 'recepcion', body: CONTADO({ tratamientos: [{ idTratamiento: 999 }] }), status: 404, code: 'TRATAMIENTO_NO_EXISTE',
+    }),
+], 'RF-PAG-07 · RF-PAG-08 · RN-12 · RN-13');
+
+const p_hu81y82 = carpeta('HU-81 / HU-82 · Listar, ver y buscar cobros', [
+    peticion('200 · listado con saldo, anulados marcados y totales', 'GET', '/cobros', {
+        auth: 'recepcion', status: 200,
+        tests: [
+            "const b = pm.response.json();",
+            "pm.test('meta.totales sin anulados', () => pm.expect(b.meta.totales).to.have.keys('facturado', 'recaudado', 'saldo'));",
+            "pm.test('CB-000005 anulado', () => pm.expect(b.data.find((c) => c.numero === 'CB-000005').anulado).to.eql(true));",
+        ],
+    }),
+    peticion('200 · detalle con pagos y cronograma', 'GET', '/cobros/3', {
+        auth: 'recepcion', status: 200,
+        tests: [datos, "pm.test('4 cuotas y se puede abonar', () => { pm.expect(d.plan.cuotas).to.have.length(4); pm.expect(d.acciones.abonar).to.eql(true); pm.expect(d.saldo).to.eql(1500000); });"],
+    }),
+    peticion('200 · buscar por paciente y rango de fechas', 'GET', '/cobros?paciente=2&desde=2026-10-01&hasta=2026-10-31', {
+        auth: 'recepcion', status: 200,
+        tests: ["pm.test('solo CB-000004', () => pm.expect(pm.response.json().data.map((c) => c.numero)).to.eql(['CB-000004']));"],
+    }),
+    peticion('200 · buscar por número', 'GET', '/cobros?q=CB-000003', {
+        auth: 'recepcion', status: 200,
+        tests: ["pm.test('solo CB-000003', () => pm.expect(pm.response.json().data.map((c) => c.numero)).to.eql(['CB-000003']));"],
+    }),
+    peticion('200 · sin coincidencias', 'GET', '/cobros?q=zzz', {
+        auth: 'recepcion', status: 200,
+        tests: ["pm.test('data vacía y total 0', () => { const b = pm.response.json(); pm.expect(b.data).to.eql([]); pm.expect(b.meta.total).to.eql(0); });"],
+    }),
+    peticion('422 · estado inválido', 'GET', '/cobros?estado=X', { auth: 'recepcion', status: 422, code: 'VALIDACION' }),
+    peticion('404 · cobro inexistente', 'GET', '/cobros/9999', { auth: 'recepcion', status: 404, code: 'COBRO_NO_EXISTE' }),
+    peticion('403 · el paciente usa su portal', 'GET', '/cobros', { auth: 'paciente', status: 403, code: 'SIN_PERMISO' }),
+], 'RF-PAG-09..11 · FR-012');
+
+const p_hu86 = carpeta('HU-86 · Plan de pago', [
+    peticion('201 · inicial 400.000 y 4 cuotas mensuales de 500.000', 'POST', '/cobros/{{idCobroPlan}}/plan-pago', {
+        auth: 'recepcion', status: 201,
+        body: { cuotaInicial: 400000, metodo: 'EFECTIVO', numeroCuotas: 4, periodicidad: 'MENSUAL', fechaPrimeraCuota: '{{fechaPrimeraCuota}}' },
+        tests: [
+            datos,
+            "pm.test('VIGENTE, saldo 2.000.000, 4 × 500.000', () => { pm.expect(d.estado).to.eql('VIGENTE'); pm.expect(d.saldo).to.eql(2000000); pm.expect(d.cuotas.map((q) => q.valor)).to.eql([500000, 500000, 500000, 500000]); });",
+            "pm.test('primera cuota en la fecha pedida', () => pm.expect(d.cuotas[0].fechaVencimiento).to.eql(pm.collectionVariables.get('fechaPrimeraCuota')));",
+            "pm.test('la cuota inicial es el primer pago', () => pm.expect(d.pagos[0]).to.include({ concepto: 'CUOTA_INICIAL', valor: 400000 }));",
+            "pm.collectionVariables.set('idPlanPago', d.idPlanPago);",
+        ],
+    }),
+    peticion('422 · más cuotas que el máximo (12)', 'POST', '/cobros/{{idCobroPlan2}}/plan-pago', {
+        auth: 'recepcion', body: { numeroCuotas: 13, periodicidad: 'MENSUAL' }, status: 422, code: 'VALIDACION',
+    }),
+    peticion('422 · cuota inicial igual al total', 'POST', '/cobros/{{idCobroPlan2}}/plan-pago', {
+        auth: 'recepcion', body: { cuotaInicial: 350000, metodo: 'EFECTIVO', numeroCuotas: 2, periodicidad: 'MENSUAL' }, status: 422, code: 'VALIDACION',
+    }),
+    peticion('201 · quincenal sin inicial: la última cuota ajusta', 'POST', '/cobros/{{idCobroPlan2}}/plan-pago', {
+        auth: 'recepcion', body: { numeroCuotas: 3, periodicidad: 'QUINCENAL' }, status: 201,
+        tests: [datos, "pm.test('116.666 + 116.666 + 116.668', () => pm.expect(d.cuotas.map((q) => q.valor)).to.eql([116666, 116666, 116668]));"],
+    }),
+    peticion('409 · el cobro ya tiene plan', 'POST', '/cobros/{{idCobroPlan}}/plan-pago', {
+        auth: 'recepcion', body: { numeroCuotas: 2, periodicidad: 'MENSUAL' }, status: 409, code: 'PLAN_YA_EXISTE',
+    }),
+    peticion('409 · un cobro de contado no lleva plan', 'POST', '/cobros/1/plan-pago', {
+        auth: 'recepcion', body: { numeroCuotas: 2, periodicidad: 'MENSUAL' }, status: 409, code: 'COBRO_DE_CONTADO',
+    }),
+    peticion('200 · cronograma del plan', 'GET', '/planes-pago/{{idPlanPago}}', {
+        auth: 'recepcion', status: 200,
+        tests: [datos, "pm.test('valor, vencimiento y estado', () => pm.expect(d.cuotas[0]).to.include.keys('valor', 'fechaVencimiento', 'estado'));"],
+    }),
+    peticion('404 · plan inexistente', 'GET', '/planes-pago/9999', { auth: 'recepcion', status: 404, code: 'PLAN_NO_EXISTE' }),
+], 'RF-PAG-17..19 · TBD-04 (PLAN_MAX_CUOTAS=12)');
+
+const p_hu87 = carpeta('HU-87 · Abonos', [
+    peticion('201 · 700.000 cubre la cuota 1 y abona 200.000 a la 2', 'POST', '/planes-pago/{{idPlanPago}}/abonos', {
+        auth: 'recepcion', body: { metodo: 'TRANSFERENCIA', valor: 700000, referencia: 'TRF-2001' }, status: 201,
+        tests: [
+            datos,
+            "pm.test('aplicado a las cuotas 1 y 2', () => pm.expect(d.aplicado.map((a) => [a.numeroCuota, a.valor])).to.eql([[1, 500000], [2, 200000]]));",
+            "pm.test('saldo 1.300.000 y comprobante', () => { pm.expect(d.saldo).to.eql(1300000); pm.expect(d.comprobante).to.eql('/api/v1/pagos/' + d.pago.idPago + '/pdf'); });",
+            "pm.collectionVariables.set('idPago', d.pago.idPago);",
+        ],
+    }),
+    peticion('422 · un abono mayor que el saldo (RN-21)', 'POST', '/planes-pago/{{idPlanPago}}/abonos', {
+        auth: 'recepcion', body: { metodo: 'EFECTIVO', valor: 1300001 }, status: 422, code: 'ABONO_MAYOR_AL_SALDO',
+    }),
+    peticion('422 · tarjeta sin referencia', 'POST', '/planes-pago/{{idPlanPago}}/abonos', {
+        auth: 'recepcion', body: { metodo: 'TARJETA', valor: 1000 }, status: 422, code: 'VALIDACION',
+    }),
+    peticion('201 · el último abono deja plan y cobro PAGADOS', 'POST', '/planes-pago/{{idPlanPago}}/abonos', {
+        auth: 'recepcion', body: { metodo: 'EFECTIVO', valor: 1300000 }, status: 201,
+        tests: [datos, "pm.test('PAGADO y PAGADO', () => { pm.expect(d.saldo).to.eql(0); pm.expect(d.estadoPlan).to.eql('PAGADO'); pm.expect(d.estadoCobro).to.eql('PAGADO'); });"],
+    }),
+    peticion('409 · un plan pagado no recibe abonos', 'POST', '/planes-pago/{{idPlanPago}}/abonos', {
+        auth: 'recepcion', body: { metodo: 'EFECTIVO', valor: 1000 }, status: 409, code: 'PLAN_NO_VIGENTE',
+    }),
+], 'RF-PAG-20..22 · RN-21');
+
+const p_hu84 = carpeta('HU-84 · Comprobantes en PDF', [
+    peticionPdf('200 · PDF del cobro', '/cobros/{{idCobroPlan}}/pdf', { contiene: ['Comprobante de cobro', 'Plan de pago'] }),
+    peticionPdf('200 · PDF del abono (FR-022)', '/pagos/{{idPago}}/pdf', { contiene: ['Comprobante de pago', 'Cuota 1'] }),
+    peticionPdf('200 · el paciente descarga el suyo', '/cobros/1/pdf', { auth: 'paciente', contiene: ['CB-000001'] }),
+    peticion('403 · el paciente no descarga uno ajeno', 'GET', '/cobros/2/pdf', { auth: 'paciente', status: 403, code: 'SIN_PERMISO' }),
+    peticion('404 · cobro inexistente (error en el sobre)', 'GET', '/cobros/9999/pdf', { auth: 'recepcion', status: 404, code: 'COBRO_NO_EXISTE' }),
+], 'RF-PAG-14 · RF-PAG-15 · RF-PAG-22');
+
+const p_hu88 = carpeta('HU-88 · Pagos pendientes', [
+    peticion('200 · vencidas y de hoy, con celular y días de mora', 'GET', '/cuotas', {
+        auth: 'recepcion', status: 200,
+        tests: [
+            "const q = pm.response.json().data.find((x) => x.idCuota === 5);",
+            "pm.test('cuota 1 de CB-000004 vencida', () => { pm.expect(q.estado).to.eql('VENCIDA'); pm.expect(q.diasMora).to.be.above(0); pm.expect(q.paciente.celular).to.eql('3001110002'); pm.expect(q.cobro.numero).to.eql('CB-000004'); });",
+        ],
+    }),
+    peticion('201 · recordar por correo', 'POST', '/cuotas/6/recordatorio', {
+        auth: 'recepcion', status: 201,
+        tests: [datos, "pm.test('enviado al paciente', () => { pm.expect(d.enviado).to.eql(true); pm.expect(d.cuota.pendiente).to.eql(100000); });"],
+    }),
+    peticion('409 · una cuota pagada no se recuerda', 'POST', '/cuotas/1/recordatorio', { auth: 'recepcion', status: 409, code: 'CUOTA_PAGADA' }),
+    peticion('422 · estado inválido', 'GET', '/cuotas?estado=X', { auth: 'recepcion', status: 422, code: 'VALIDACION' }),
+    peticion('403 · el especialista no ve la cartera', 'GET', '/cuotas', { auth: 'especialista', status: 403, code: 'SIN_PERMISO' }),
+], 'RF-PAG-23..25 · la pasada de mora también corre con npm run cartera');
+
+const p_hu85 = carpeta('HU-85 · Mis pagos (paciente)', [
+    peticion('200 · solo mis cobros, sin anular', 'GET', '/pacientes/me/cobros', {
+        auth: 'paciente', status: 200,
+        tests: [
+            "const b = pm.response.json();",
+            "pm.test('incluye CB-000003 con próximas cuotas', () => pm.expect(b.data.find((c) => c.numero === 'CB-000003').proximasCuotas.length).to.be.above(0));",
+            "pm.test('no incluye los de Carolina', () => pm.expect(b.data.map((c) => c.numero)).to.not.include('CB-000002'));",
+            "pm.test('sin acción de anular', () => pm.expect(b.data.every((c) => c.acciones.anular === false)).to.eql(true));",
+        ],
+    }),
+    peticion('403 · la recepción no usa el portal', 'GET', '/pacientes/me/cobros', { auth: 'recepcion', status: 403, code: 'SIN_PERMISO' }),
+], 'RF-PAG-16 · RNF-PRI-03');
+
+const p_hu83 = carpeta('HU-83 · Anular un cobro', [
+    peticion('403 · la recepción no anula', 'PATCH', '/cobros/{{idCobroContado}}/anulacion', {
+        auth: 'recepcion', body: { motivo: 'Error de digitación' }, status: 403, code: 'SIN_PERMISO',
+    }),
+    peticion('200 · anular un contado', 'PATCH', '/cobros/{{idCobroContado}}/anulacion', {
+        body: { motivo: 'Error de digitación' }, status: 200,
+        tests: [datos, "pm.test('ANULADO con motivo', () => { pm.expect(d.anulado).to.eql(true); pm.expect(d.anulacion.motivo).to.eql('Error de digitación'); });"],
+    }),
+    peticion('409 · ya está anulado', 'PATCH', '/cobros/{{idCobroContado}}/anulacion', {
+        body: { motivo: 'Otra vez' }, status: 409, code: 'COBRO_YA_ANULADO',
+    }),
+    peticion('409 · con abonos exige la devolución (RN-22)', 'PATCH', '/cobros/3/anulacion', {
+        body: { motivo: 'El paciente desiste' }, status: 409, code: 'DEVOLUCION_REQUERIDA',
+        tests: ["pm.test('abonado 900.000', () => pm.expect(pm.response.json().error.details).to.eql({ abonado: 900000 }));"],
+    }),
+    peticion('200 · anular registrando la devolución', 'PATCH', '/cobros/3/anulacion', {
+        body: { motivo: 'El paciente desiste', devolucion: { metodo: 'TRANSFERENCIA', valor: 900000, referencia: 'DEV-001' } }, status: 200,
+        tests: [datos, "pm.test('plan ANULADO y devolución guardada', () => { pm.expect(d.plan.estado).to.eql('ANULADO'); pm.expect(d.anulacion.devolucion.valor).to.eql(900000); });"],
+    }),
+    peticion('422 · motivo muy corto', 'PATCH', '/cobros/1/anulacion', { body: { motivo: 'no' }, status: 422, code: 'VALIDACION' }),
+], 'RF-PAG-12 · RF-PAG-13 · RN-22');
+
+const carpetaCobros = {
+    ...carpeta('010 - Cobros', [p_hu78, p_hu79, p_hu80, p_hu81y82, p_hu86, p_hu87, p_hu84, p_hu88, p_hu85, p_hu83],
+        'Spec 010 · HU-78..HU-88 · contratos: specs/010-cobros-pagos/contracts/cobros.api.md e integracion-006-009-012.md. ' +
+        'Usa la cita {{idCita}} que la carpeta 008 dejó REALIZADA. Fecha dinámica: {{fechaPrimeraCuota}} (hoy + 20 días).'),
+    event: [{ listen: 'prerequest', script: { type: 'text/javascript', exec: fechasCobros } }],
+};
+
 // ------------------------------------------------------------------ scripts de colección
 const firmarJwt = [
     '// Firma JWT HS256 con jwtSecret (el mismo JWT_SECRET de BACKEND/.env). Nunca guarde tokens ni el secreto en el repositorio.',
@@ -853,6 +1132,8 @@ const firmarJwt = [
     '})();',
 ];
 const contratoC3 = [
+    "// Los PDF (spec 010) son binarios: la prueba de C3 aplica solo a las respuestas JSON.",
+    "if (!String(pm.response.headers.get('Content-Type') || '').startsWith('application/pdf'))",
     "pm.test('Contrato C3: { ok, data, meta, error }', () => {",
     '    const b = pm.response.json();',
     "    pm.expect(Object.keys(b).sort()).to.eql(['data', 'error', 'meta', 'ok']);",
@@ -901,6 +1182,13 @@ const coleccion = {
         { key: 'updatedAtCitaViejo', value: '' },
         { key: 'idCitaPaciente', value: '' },
         { key: 'updatedAtCitaPaciente', value: '' },
+        { key: 'fechaPrimeraCuota', value: '' },
+        { key: 'totalCita', value: '' },
+        { key: 'idCobroContado', value: '' },
+        { key: 'idCobroPlan', value: '' },
+        { key: 'idCobroPlan2', value: '' },
+        { key: 'idPlanPago', value: '' },
+        { key: 'idPago', value: '' },
     ],
     item: [
         carpeta('001 - Roles y Permisos', [seguridad, hu08catalogo, hu01, hu03y05, hu04, hu02, hu08y10, hu09, hu06, hu07],
@@ -912,6 +1200,7 @@ const coleccion = {
         carpeta('007 - Tratamientos', [t_seguridad, t_hu50, t_hu54y55, t_hu51, t_hu52, t_hu53],
             'Spec 007 · HU-50..HU-55 · contrato: specs/007-tratamientos/contracts/tratamientos.api.md'),
         carpetaCitas,
+        carpetaCobros,
     ],
 };
 

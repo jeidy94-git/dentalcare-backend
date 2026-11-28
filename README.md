@@ -17,7 +17,7 @@ Sistema de gestión del consultorio odontológico. Monolito **Node.js 20 + Expre
 │   │   ├── middlewares/    Manejo global de errores, autenticación, validación
 │   │   └── utils/          Contrato de respuesta, validaciones, errores
 │   ├── tests/              Jest + Supertest (unit/ e integration/)
-│   ├── scripts/            db:cargar, test:postman, postman:generar
+│   ├── scripts/            db:cargar, test:postman, postman:generar, recordatorios, cartera
 │   └── legacy/             Código v2 de referencia que aún no se reescribe (no se ejecuta)
 ├── FRONTEND/
 ├── .specify/memory/        constitution.md (Spec-Kit)
@@ -71,10 +71,11 @@ Verificación: `GET http://localhost:3000/api/v1/health`.
 | `npm run test:integration` | Solo integración (necesitan MySQL) |
 | `npm run test:coverage` | Todas las pruebas con reporte de cobertura |
 | `npm run recordatorios` | Una pasada de recordatorios de citas (spec 008 · HU-70), para el programador de tareas |
+| `npm run cartera` | Una pasada de cartera: cuotas vencidas y planes en mora (spec 010 · HU-88), para el programador de tareas |
 
 ## Pruebas de API con Postman y Newman (C8)
 
-En [`postman/`](postman/) están la colección `DentalCare.postman_collection.json` y el entorno `DentalCare.postman_environment.json`. Cada spec tiene su carpeta (`001 - Roles y Permisos`, `002 - Gestión de Usuarios`, `003 - Gestión de Acceso`, `007 - Tratamientos`, `008 - Citas`) con los casos de éxito y de error (400, 401, 403, 404, 409 y 422). Todas las respuestas se validan contra el contrato C3.
+En [`postman/`](postman/) están la colección `DentalCare.postman_collection.json` y el entorno `DentalCare.postman_environment.json`. Cada spec tiene su carpeta (`001 - Roles y Permisos`, `002 - Gestión de Usuarios`, `003 - Gestión de Acceso`, `007 - Tratamientos`, `008 - Citas`, `010 - Cobros`) con los casos de éxito y de error (400, 401, 403, 404, 409 y 422). Todas las respuestas se validan contra el contrato C3.
 
 La colección **se genera** con `npm run postman:generar` desde `BACKEND/scripts/generar-postman.js`: cada spec agrega allí su carpeta y no se edita el JSON a mano.
 
@@ -89,6 +90,8 @@ npm run test:postman     # recrea dentalcare_test, levanta la API y corre la col
 3. Ejecute `npm run db:cargar` antes de correrla: las carpetas dependen de la semilla y van en orden.
 
 La carpeta `008 - Citas` calcula sus fechas sola: `{{fechaCita}}` es un miércoles hábil a 14 días o más y `{{fechaNavidad}}` es la próxima Navidad. Newman usa `FESTIVOS_MODO=local` para no depender de la red.
+
+La carpeta `010 - Cobros` corre después de la 008: cobra la cita `{{idCita}}` que esa carpeta dejó REALIZADA y calcula `{{fechaPrimeraCuota}}` (hoy + 20 días). Sus peticiones de PDF validan el binario (`%PDF-1.4`); la prueba de contrato C3 de la colección se omite en las respuestas `application/pdf`.
 
 ## Autenticación
 
@@ -242,6 +245,42 @@ Además del permiso, cada consulta aplica el **alcance por identidad** (RNF-PRI-
 - `RECORDATORIOS_ACTIVOS=true`: el servidor los envía cada hora. No active ambas.
 
 **Para las compañeras de las specs 004, 005, 006 y 009:** La 008 lee especialistas, horarios, novedades, pacientes, alertas y cobros solo por **puertos** (`BACKEND/src/integraciones/`). Cada puerto trae una implementación por defecto que su spec reemplaza con `configurar(nombre, implementacion)`. También ofrece `citaService.pendientesFuturasDeEspecialista` y `citaService.dePaciente`. Las tablas mínimas que crea, las rutas compartidas en `/especialistas` y `/pacientes` y la semilla están en [`specs/008-citas/contracts/integracion-004-005-006.md`](specs/008-citas/contracts/integracion-004-005-006.md). **Léalo antes de fusionar.**
+
+### Spec 010: Cobros y planes de pago
+
+Contrato completo en [`specs/010-cobros-pagos/contracts/cobros.api.md`](specs/010-cobros-pagos/contracts/cobros.api.md).
+
+| Método | Ruta | Acceso | HU |
+|---|---|---|---|
+| POST | `/api/v1/cobros` | `cobros.crear` | HU-78, HU-79, HU-80 |
+| GET | `/api/v1/cobros?q&paciente&desde&hasta&estado&formaPago&page&limit` (con `meta.totales`) | `cobros.ver` | HU-81, HU-82 |
+| GET | `/api/v1/cobros/:id` | `cobros.ver` | HU-81 |
+| PATCH | `/api/v1/cobros/:id/anulacion` | `cobros.anular` (administrador) | HU-83 |
+| GET | `/api/v1/cobros/:id/pdf?descargar=true` | personal con `cobros.ver` o el paciente dueño | HU-84 |
+| POST | `/api/v1/cobros/:id/plan-pago` | `cobros.crear` | HU-86 |
+| GET | `/api/v1/planes-pago/:id` | `cobros.ver` | HU-86 |
+| POST | `/api/v1/planes-pago/:id/abonos` | `cobros.crear` | HU-87 |
+| GET | `/api/v1/pagos/:id/pdf` (comprobante del abono) | personal con `cobros.ver` o el paciente dueño | HU-87 |
+| GET | `/api/v1/cuotas?estado=PENDIENTE,VENCIDA&venceHasta` | `cobros.ver` | HU-88 |
+| POST | `/api/v1/cuotas/:id/recordatorio` | `cobros.crear` | HU-88 |
+| GET | `/api/v1/pacientes/me/cobros` | paciente | HU-85 |
+| GET | `/api/v1/pacientes/:id/citas?estado=REALIZADA&cobrada=false` | `citas.ver` + `cobros.ver` | HU-79 |
+
+**Reglas:**
+- **Montos (FR-002, SC-001)**: Subtotal, descuento, total, saldos y cuotas los calcula el servidor en centavos enteros; el precio que envíe el cliente se ignora. El descuento va de 0 al subtotal.
+- **Contado (FR-003)**: Uno o varios pagos (`EFECTIVO`, `TARJETA`, `TRANSFERENCIA`; la referencia es obligatoria si no es efectivo) que deben sumar **exactamente** el total → si no, 422 `PAGOS_NO_CUADRAN`. El cobro queda `PAGADO` con número consecutivo `CB-000001`.
+- **Cita (RN-20)**: Solo se cobran citas `REALIZADA` del mismo paciente, una sola vez (409 `CITA_YA_COBRADA`, garantizado por un UNIQUE en la base de datos). Sin lista de tratamientos se cargan los de la cita con el precio de la cita.
+- **Plan de pago (FR-017 a FR-019)**: El cobro `PLAN_PAGO` queda `PENDIENTE`. El plan registra la cuota inicial como primer pago (0 a menos del total), de 1 a `PLAN_MAX_CUOTAS` cuotas (12 por defecto, TBD-04) `QUINCENAL` o `MENSUAL`, en pesos enteros con el ajuste en la última.
+- **Abonos (RN-21)**: No superan el saldo (422 `ABONO_MAYOR_AL_SALDO`) y se aplican a la cuota más antigua. Con saldo 0, el plan y el cobro quedan `PAGADO`. Cada abono tiene su comprobante en PDF.
+- **Anulación (RN-22)**: Solo el administrador, con motivo. Libera la cita y deja de sumar en los totales. Si el cobro a plazos tiene pagos, exige `devolucion: { metodo, valor, referencia }` por lo abonado (409 `DEVOLUCION_REQUERIDA`). Queda en la bitácora.
+- **PDF (HU-84)**: Generador propio sin dependencias (`utils/pdf.js`). Responde `application/pdf` (en línea o adjunto con `?descargar=true`); sus errores sí usan el sobre C3. El encabezado sale de `CONSULTORIO_NOMBRE`, `CONSULTORIO_NIT`, `CONSULTORIO_DIRECCION` y `CONSULTORIO_TELEFONO`.
+
+**Cartera (HU-88):** `GET /cuotas` lista las cuotas que vencen hoy y las vencidas con el celular del paciente, los días de mora y el saldo del plan; «Recordar» envía el correo (503 `CORREO_NO_ENVIADO` si falla). La pasada de mora (cuota vencida → `VENCIDA`, plan → `EN_MORA`) es idempotente y corre:
+- Con `npm run cartera`, una vez al día desde el programador de tareas.
+- Con `CARTERA_ACTIVA=true`, el servidor la repite cada hora.
+- Siempre antes de `GET /cuotas`.
+
+**Para las compañeras de las specs 006, 009 y 012:** La 010 se conecta con el mismo patrón de puertos de la 008. Implementa el puerto `cobros` de la 008 y los verificadores `cobros` (007) y `cobros_pendientes` (002). **Amplía el puerto `pacientes`** con `tipoDocumento`, `celular` y el método `obtenerVarios(ids)`, que la 006 debe incluir al reemplazarlo. También ofrece `cobroService.dePaciente(idPaciente)` y las reglas de ingresos para el tablero (los cobros anulados no suman). Todo está en [`specs/010-cobros-pagos/contracts/integracion-006-009-012.md`](specs/010-cobros-pagos/contracts/integracion-006-009-012.md). **Léalo antes de fusionar.**
 
 ## Contrato de respuesta (C3)
 
