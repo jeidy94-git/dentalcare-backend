@@ -6,13 +6,7 @@
 
 const rolService = require('../services/rol.service');
 const { responder } = require('../utils/respuesta');
-const { Validador } = require('../utils/validacion');
-
-/** :id de la ruta como entero positivo o 422 (FR-007). */
-function leerId(valor, campo = 'id') {
-    new Validador().idPositivo(campo, valor).validar();
-    return Number(valor);
-}
+const { leerId } = require('../utils/parametros');
 
 const cuerpo = (req) => req.body ?? {};
 
@@ -65,7 +59,6 @@ async function quitarPermiso(req, res) {
 }
 
 module.exports = {
-    leerId,
     listar,
     obtener,
     crear,

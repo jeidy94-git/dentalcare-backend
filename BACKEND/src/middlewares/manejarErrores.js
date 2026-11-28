@@ -6,6 +6,7 @@
  *   JSON mal formado                 -> 400 JSON_INVALIDO
  *   Token JWT inválido o vencido     -> 401
  *   Registro duplicado en MySQL      -> 409 DUPLICADO
+ *   Registro referenciado (FK)       -> 409 REGISTRO_EN_USO
  *   Otros 4xx de Express (413, ...)  -> su status
  *   Cualquier otro                   -> 500 sin trazas al cliente
  */
@@ -33,6 +34,10 @@ function manejarErrores(err, req, res, next) {
 
     if (err.code === 'ER_DUP_ENTRY') {
         return responderError(res, 409, 'DUPLICADO', 'Ya existe un registro con esos datos');
+    }
+
+    if (err.code === 'ER_ROW_IS_REFERENCED_2' || err.code === 'ER_ROW_IS_REFERENCED') {
+        return responderError(res, 409, 'REGISTRO_EN_USO', 'El registro está en uso por otros datos y no se puede eliminar');
     }
 
     const status = err.status || err.statusCode;

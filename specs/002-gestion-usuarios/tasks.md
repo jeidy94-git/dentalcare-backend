@@ -62,29 +62,29 @@
 
 ### US1: Registrar un usuario (HU-11 · P1)
 
-- [ ] T013 [P] [US1] Pruebas unitarias de `crear` · `BACKEND/tests/unit/usuario.service.test.js` · RF-USR-01, RF-USR-02
+- [X] T013 [P] [US1] Pruebas unitarias de `crear` · `BACKEND/tests/unit/usuario.service.test.js` · RF-USR-01, RF-USR-02
   - Éxito: guarda el hash bcrypt, el correo en minúsculas y el estado ACTIVO, y no devuelve el hash.
   - Duplicados de correo, celular y documento → 409 `DUPLICADO` con el campo en `details` (RN-04).
   - Sin rol, rol inexistente o rol inactivo → 422.
   - Contraseña débil → 422.
   - Crear un ADMINISTRADOR sin `roles.editar` → 403 (RN-26, FR-013).
-- [ ] T014 [P] [US1] Pruebas de integración de los escenarios 1–3, más el 403 del recepcionista (sin `usuarios.crear`) · `BACKEND/tests/integration/usuarios.api.test.js` · HU-11
-- [ ] T015 [US1] `usuario.service.crear` (validación, duplicados, RN-26, bcrypt) · `BACKEND/src/services/usuario.service.js` · FR-001, FR-002
-- [ ] T016 [US1] `usuario.controller.crear` (201) y `POST /usuarios` con `autorizar('usuarios.crear')` · `BACKEND/src/controllers/usuario.controller.js`, `BACKEND/src/routes/usuario.routes.js`
+- [X] T014 [P] [US1] Pruebas de integración de los escenarios 1–3, más el 403 del recepcionista (sin `usuarios.crear`) · `BACKEND/tests/integration/usuarios.api.test.js` · HU-11
+- [X] T015 [US1] `usuario.service.crear` (validación, duplicados, RN-26, bcrypt) · `BACKEND/src/services/usuario.service.js` · FR-001, FR-002
+- [X] T016 [US1] `usuario.controller.crear` (201) y `POST /usuarios` con `autorizar('usuarios.crear')` · `BACKEND/src/controllers/usuario.controller.js`, `BACKEND/src/routes/usuario.routes.js`
 
 ### US2: Listar usuarios (HU-12 · P1)
 
-- [ ] T017 [P] [US2] Pruebas de integración · `BACKEND/tests/integration/usuarios.api.test.js` · RF-USR-03
+- [X] T017 [P] [US2] Pruebas de integración · `BACKEND/tests/integration/usuarios.api.test.js` · RF-USR-03
   - Columnas del escenario 1.
   - Sin hash.
   - Paginación y `meta`.
   - Inactivos con su estado.
   - El recepcionista sí puede listar.
-- [ ] T018 [US2] `usuario.service.listar` + controlador + `GET /usuarios` (`usuarios.ver`) · `BACKEND/src/services/usuario.service.js`, `BACKEND/src/controllers/usuario.controller.js`, `BACKEND/src/routes/usuario.routes.js` · FR-003
+- [X] T018 [US2] `usuario.service.listar` + controlador + `GET /usuarios` (`usuarios.ver`) · `BACKEND/src/services/usuario.service.js`, `BACKEND/src/controllers/usuario.controller.js`, `BACKEND/src/routes/usuario.routes.js` · FR-003
 
 ### US6: Cambiar el estado de un usuario (HU-16 · P1)
 
-- [ ] T019 [P] [US6] Pruebas unitarias de `cambiarEstado` · `BACKEND/tests/unit/usuario.service.test.js` · RF-USR-08, RF-USR-09
+- [X] T019 [P] [US6] Pruebas unitarias de `cambiarEstado` · `BACKEND/tests/unit/usuario.service.test.js` · RF-USR-08, RF-USR-09
   - Inactivar.
   - Activar.
   - Mismo estado → 409.
@@ -92,11 +92,11 @@
   - Administrador sin `roles.editar` → 403 (RN-26).
   - Último administrador → 409 (RN-27, FR-014).
   - Verificador falso de `citas_futuras` → 409 `CITAS_POR_REASIGNAR` (HU-16 esc. 3).
-- [ ] T020 [P] [US6] Pruebas de integración de los escenarios 1–2 · `BACKEND/tests/integration/usuarios.api.test.js` · HU-16
+- [X] T020 [P] [US6] Pruebas de integración de los escenarios 1–2 · `BACKEND/tests/integration/usuarios.api.test.js` · HU-16
   - FR-009: el usuario inactivado recibe 401 en su siguiente petición y lo recupera al reactivarse.
   - RN-27 sobre el único administrador.
-- [ ] T021 [US6] `usuario.service.cambiarEstado` (transacción con `FOR UPDATE` cuando el usuario es administrador) · `BACKEND/src/services/usuario.service.js` · FR-008, FR-014
-- [ ] T022 [US6] Controlador y `PATCH /usuarios/:id/estado` (`usuarios.cambiar_estado`) · `BACKEND/src/controllers/usuario.controller.js`, `BACKEND/src/routes/usuario.routes.js`
+- [X] T021 [US6] `usuario.service.cambiarEstado` (transacción con `FOR UPDATE` cuando el usuario es administrador) · `BACKEND/src/services/usuario.service.js` · FR-008, FR-014
+- [X] T022 [US6] Controlador y `PATCH /usuarios/:id/estado` (`usuarios.cambiar_estado`) · `BACKEND/src/controllers/usuario.controller.js`, `BACKEND/src/routes/usuario.routes.js`
 
 **Punto de control del MVP**: US1, US2 y US6 en verde.
 
@@ -106,25 +106,25 @@
 
 ### US3: Buscar usuarios (HU-13 · P2)
 
-- [ ] T023 [P] [US3] Pruebas de integración · `BACKEND/tests/integration/usuarios.api.test.js` · RF-USR-04
+- [X] T023 [P] [US3] Pruebas de integración · `BACKEND/tests/integration/usuarios.api.test.js` · RF-USR-04
   - Escenario 1: `?q=1036` devuelve solo los 2 pacientes.
   - Búsqueda por correo, celular y nombre de rol.
   - Filtros `rol` y `estado`.
   - Escenario 2: sin coincidencias → `[]`.
   - Comodines literales.
-- [ ] T024 [US3] Filtros `q`, `rol` y `estado` en `usuario.model.listar`/`contar` · `BACKEND/src/models/usuario.model.js` · FR-004
+- [X] T024 [US3] Filtros `q`, `rol` y `estado` en `usuario.model.listar`/`contar` · `BACKEND/src/models/usuario.model.js` · FR-004
 
 ### US4: Ver el detalle de un usuario (HU-14 · P2)
 
-- [ ] T025 [P] [US4] Pruebas de integración · `BACKEND/tests/integration/usuarios.api.test.js` · RF-USR-05
+- [X] T025 [P] [US4] Pruebas de integración · `BACKEND/tests/integration/usuarios.api.test.js` · RF-USR-05
   - Escenario 1: todos los datos sin hash.
   - Escenario 2: 404 con mensaje claro.
   - 422 para un `:id` inválido.
-- [ ] T026 [US4] Controlador y `GET /usuarios/:id` (`usuarios.ver`) · `BACKEND/src/controllers/usuario.controller.js`, `BACKEND/src/routes/usuario.routes.js` · FR-005
+- [X] T026 [US4] Controlador y `GET /usuarios/:id` (`usuarios.ver`) · `BACKEND/src/controllers/usuario.controller.js`, `BACKEND/src/routes/usuario.routes.js` · FR-005
 
 ### US5: Editar un usuario (HU-15 · P2)
 
-- [ ] T027 [P] [US5] Pruebas unitarias de `actualizar` · `BACKEND/tests/unit/usuario.service.test.js` · RF-USR-06, RF-USR-07
+- [X] T027 [P] [US5] Pruebas unitarias de `actualizar` · `BACKEND/tests/unit/usuario.service.test.js` · RF-USR-06, RF-USR-07
   - Éxito.
   - Usuario inactivo → 409 `USUARIO_INACTIVO`.
   - Duplicado → 409.
@@ -132,18 +132,18 @@
   - `updatedAt` viejo → 409 `DATOS_DESACTUALIZADOS`.
   - Cambio de rol sin `roles.editar` → 403 (RN-26).
   - Quitarle el rol al último administrador → 409 (RN-27).
-- [ ] T028 [P] [US5] Pruebas de integración de los escenarios 1–4 · `BACKEND/tests/integration/usuarios.api.test.js` · HU-15
-- [ ] T029 [US5] `usuario.service.actualizar` · `BACKEND/src/services/usuario.service.js` · FR-006, FR-007, FR-013, FR-014
-- [ ] T030 [US5] Controlador y `PUT /usuarios/:id` (`usuarios.editar`) · `BACKEND/src/controllers/usuario.controller.js`, `BACKEND/src/routes/usuario.routes.js`
+- [X] T028 [P] [US5] Pruebas de integración de los escenarios 1–4 · `BACKEND/tests/integration/usuarios.api.test.js` · HU-15
+- [X] T029 [US5] `usuario.service.actualizar` · `BACKEND/src/services/usuario.service.js` · FR-006, FR-007, FR-013, FR-014
+- [X] T030 [US5] Controlador y `PUT /usuarios/:id` (`usuarios.editar`) · `BACKEND/src/controllers/usuario.controller.js`, `BACKEND/src/routes/usuario.routes.js`
 
 ### US8: Ver y editar mi información (HU-18 · P2)
 
-- [ ] T031 [P] [US8] Pruebas de integración · `BACKEND/tests/integration/usuarios.api.test.js` · RF-USR-11
+- [X] T031 [P] [US8] Pruebas de integración · `BACKEND/tests/integration/usuarios.api.test.js` · RF-USR-11
   - Escenario 1: el paciente ve sus datos.
   - Escenario 2: edita su celular y dirección; `idRol` y `estado` se ignoran.
   - Escenario 3: campo vacío → 422.
   - Sin permisos `usuarios.*` sigue pudiendo.
-- [ ] T032 [US8] `usuario.service.obtenerPerfil` y `actualizarPerfil` + controlador + `GET` y `PUT /usuarios/me` (solo autenticado) · `BACKEND/src/services/usuario.service.js`, `BACKEND/src/controllers/usuario.controller.js`, `BACKEND/src/routes/usuario.routes.js` · FR-011
+- [X] T032 [US8] `usuario.service.obtenerPerfil` y `actualizarPerfil` + controlador + `GET` y `PUT /usuarios/me` (solo autenticado) · `BACKEND/src/services/usuario.service.js`, `BACKEND/src/controllers/usuario.controller.js`, `BACKEND/src/routes/usuario.routes.js` · FR-011
 
 ---
 
@@ -151,27 +151,27 @@
 
 ### US7: Eliminar un usuario (HU-17 · P3)
 
-- [ ] T033 [P] [US7] Pruebas unitarias de `eliminar` · `BACKEND/tests/unit/usuario.service.test.js` · RF-USR-10
+- [X] T033 [P] [US7] Pruebas unitarias de `eliminar` · `BACKEND/tests/unit/usuario.service.test.js` · RF-USR-10
   - Inactivo sin pendientes → ok.
   - Activo → 409 `USUARIO_ACTIVO`.
   - Con pendientes (verificador falso) → 409 `USUARIO_CON_PENDIENTES` (RN-05).
   - Administrador sin `roles.editar` → 403 (RN-26).
-- [ ] T034 [P] [US7] Pruebas de integración de los escenarios 1–2 · `BACKEND/tests/integration/usuarios.api.test.js` · HU-17
+- [X] T034 [P] [US7] Pruebas de integración de los escenarios 1–2 · `BACKEND/tests/integration/usuarios.api.test.js` · HU-17
   - `DELETE /usuarios/4` → 200.
   - `DELETE /usuarios/2` → 409.
   - El recepcionista → 403.
-- [ ] T035 [US7] `usuario.service.eliminar` + controlador + `DELETE /usuarios/:id` (`usuarios.eliminar`) · `BACKEND/src/services/usuario.service.js`, `BACKEND/src/controllers/usuario.controller.js`, `BACKEND/src/routes/usuario.routes.js` · FR-010
+- [X] T035 [US7] `usuario.service.eliminar` + controlador + `DELETE /usuarios/:id` (`usuarios.eliminar`) · `BACKEND/src/services/usuario.service.js`, `BACKEND/src/controllers/usuario.controller.js`, `BACKEND/src/routes/usuario.routes.js` · FR-010
 
 ### US9: Generar el reporte de usuarios (HU-19 · P3)
 
-- [ ] T036 [P] [US9] Pruebas unitarias · `BACKEND/tests/unit/reporte.service.test.js`, `BACKEND/tests/unit/csv.test.js` · RF-USR-12
+- [X] T036 [P] [US9] Pruebas unitarias · `BACKEND/tests/unit/reporte.service.test.js`, `BACKEND/tests/unit/csv.test.js` · RF-USR-12
   - `csv.js`: BOM, separador `;` y escape de `;`, comillas y saltos de línea.
   - `reporte.service`: totales por estado y por rol.
   - `formato=pdf` → 422 `FORMATO_NO_SOPORTADO`.
-- [ ] T037 [P] [US9] Pruebas de integración · `BACKEND/tests/integration/reportes.api.test.js` · HU-19
+- [X] T037 [P] [US9] Pruebas de integración · `BACKEND/tests/integration/reportes.api.test.js` · HU-19
   - Escenario 1 en JSON (filtro por rol y totales) y en CSV (dentro del sobre C3).
   - El recepcionista → 403.
-- [ ] T038 [US9] `utils/csv.js`, `reporte.service.js`, `reporte.controller.js` y `GET /reportes/usuarios` (`usuarios.ver` + `usuarios.crear`) · `BACKEND/src/utils/csv.js`, `BACKEND/src/services/reporte.service.js`, `BACKEND/src/controllers/reporte.controller.js`, `BACKEND/src/routes/reporte.routes.js` · FR-012
+- [X] T038 [US9] `utils/csv.js`, `reporte.service.js`, `reporte.controller.js` y `GET /reportes/usuarios` (`usuarios.ver` + `usuarios.crear`) · `BACKEND/src/utils/csv.js`, `BACKEND/src/services/reporte.service.js`, `BACKEND/src/controllers/reporte.controller.js`, `BACKEND/src/routes/reporte.routes.js` · FR-012
 
 ---
 
