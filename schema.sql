@@ -29,7 +29,7 @@ DROP TABLE IF EXISTS `ROL`;
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ============================================================================
--- Spec 001 · Roles y permisos (RN-01..RN-04)
+-- Spec 001 · Roles y permisos (RN-01..RN-03 y RN-25)
 -- ============================================================================
 
 -- Perfil de acceso. es_base marca los roles del sistema (RN-01);

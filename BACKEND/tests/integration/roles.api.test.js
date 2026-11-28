@@ -136,7 +136,7 @@ describe('US2 · GET y PUT /roles/:id (HU-02)', () => {
         expect(res.body.error.details).toHaveProperty('updatedAt');
     });
 
-    test('RN-04 / FR-019: quitarle roles.* al ADMINISTRADOR al editar -> 409 PERMISO_PROTEGIDO', async () => {
+    test('RN-25 / FR-019: quitarle roles.* al ADMINISTRADOR al editar -> 409 PERMISO_PROTEGIDO', async () => {
         const { updatedAt } = (await api.get('/roles/1')).body.data;
         const res = await api.put('/roles/1', { nombreRol: 'ADMINISTRADOR', permisos: [31], updatedAt });
         esperarError(res, 409, 'PERMISO_PROTEGIDO');

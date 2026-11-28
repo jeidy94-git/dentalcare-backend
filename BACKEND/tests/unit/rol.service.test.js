@@ -164,7 +164,7 @@ describe('US2 · actualizar (HU-02)', () => {
         await rechaza(rolService.actualizar(99, datos), 404, 'ROL_NO_EXISTE');
     });
 
-    test('RN-04 / FR-019: permisos que le quitan roles.editar al ADMINISTRADOR -> 409 PERMISO_PROTEGIDO', async () => {
+    test('RN-25 / FR-019: permisos que le quitan roles.editar al ADMINISTRADOR -> 409 PERMISO_PROTEGIDO', async () => {
         rolModel.buscarPorId.mockResolvedValue(ADMIN);
         const sinEditar = ROLES_TODOS.filter((p) => p.nombre !== 'roles.editar').map((p) => p.idPermiso);
         const error = await rolService
@@ -239,12 +239,12 @@ describe('US8 · reemplazarPermisos (HU-08)', () => {
         await rechaza(rolService.reemplazarPermisos(5, { permisos: [31] }), 409, 'ROL_INACTIVO');
     });
 
-    test('RN-04 / FR-019: ADMINISTRADOR sin algún roles.* -> 409 PERMISO_PROTEGIDO', async () => {
+    test('RN-25 / FR-019: ADMINISTRADOR sin algún roles.* -> 409 PERMISO_PROTEGIDO', async () => {
         rolModel.buscarPorId.mockResolvedValue(ADMIN);
         await rechaza(rolService.reemplazarPermisos(1, { permisos: [31, 32] }), 409, 'PERMISO_PROTEGIDO');
     });
 
-    test('RN-04: ADMINISTRADOR conservando todos los roles.* sí se puede modificar', async () => {
+    test('RN-25: ADMINISTRADOR conservando todos los roles.* sí se puede modificar', async () => {
         rolModel.buscarPorId.mockResolvedValue(ADMIN);
         await rolService.reemplazarPermisos(1, { permisos: [1, 2, 3, 4, 5, 31] });
         expect(permisoModel.reemplazarDeRol).toHaveBeenCalledWith(1, [1, 2, 3, 4, 5, 31], TX);
@@ -339,13 +339,13 @@ describe('US9 · quitarPermiso (HU-09)', () => {
         await rechaza(rolService.quitarPermiso(5, 40), 404, 'PERMISO_NO_ASIGNADO');
     });
 
-    test('RN-04 / FR-019: retirar roles.ver del ADMINISTRADOR -> 409 PERMISO_PROTEGIDO', async () => {
+    test('RN-25 / FR-019: retirar roles.ver del ADMINISTRADOR -> 409 PERMISO_PROTEGIDO', async () => {
         rolModel.buscarPorId.mockResolvedValue(ADMIN);
         permisoModel.listarPorRol.mockResolvedValue(CATALOGO);
         await rechaza(rolService.quitarPermiso(1, 1), 409, 'PERMISO_PROTEGIDO');
     });
 
-    test('RN-04: al ADMINISTRADOR sí se le puede retirar un permiso que no es roles.*', async () => {
+    test('RN-25: al ADMINISTRADOR sí se le puede retirar un permiso que no es roles.*', async () => {
         rolModel.buscarPorId.mockResolvedValue(ADMIN);
         permisoModel.listarPorRol.mockResolvedValue(CATALOGO);
         expect(await rolService.quitarPermiso(1, 31)).toEqual({ eliminado: true });

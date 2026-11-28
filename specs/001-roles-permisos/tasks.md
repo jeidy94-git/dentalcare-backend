@@ -114,7 +114,7 @@
   - Rol inactivo → 409 `ROL_INACTIVO`.
   - Nombre duplicado → 409.
   - Campo vacío → 422.
-  - `permisos` sin `roles.editar` en ADMINISTRADOR → 409 `PERMISO_PROTEGIDO` (RN-04).
+  - `permisos` sin `roles.editar` en ADMINISTRADOR → 409 `PERMISO_PROTEGIDO` (RN-25).
 - [X] T024 [P] [US2] Pruebas de integración de los escenarios 1–4 · `BACKEND/tests/integration/roles.api.test.js` · HU-02
   - Escenario 1: `GET` devuelve datos, permisos y `updatedAt`.
   - Escenario 2: 200 con un `updatedAt` nuevo.
@@ -148,7 +148,7 @@
   - Lista vacía → 422 (RN-02).
   - Id inexistente → 422.
   - Rol inactivo → 409.
-  - ADMINISTRADOR sin algún `roles.*` → 409 `PERMISO_PROTEGIDO` (RN-04, FR-019).
+  - ADMINISTRADOR sin algún `roles.*` → 409 `PERMISO_PROTEGIDO` (RN-25, FR-019).
   - Además, prueba del agrupado por módulo de `permiso.service`.
 - [X] T032 [P] [US8] Pruebas de integración · `BACKEND/tests/integration/permisos.api.test.js` · HU-08
   - Escenario 1: 52 permisos agrupados.
@@ -206,7 +206,7 @@
   - Éxito.
   - Último permiso → 409 `ULTIMO_PERMISO` (RN-02, FR-017).
   - No asignado → 404 `PERMISO_NO_ASIGNADO`.
-  - Retirar `roles.ver` del ADMINISTRADOR → 409 `PERMISO_PROTEGIDO` (RN-04, FR-019).
+  - Retirar `roles.ver` del ADMINISTRADOR → 409 `PERMISO_PROTEGIDO` (RN-25, FR-019).
 - [X] T045 [P] [US9] Pruebas de integración · `BACKEND/tests/integration/permisos.api.test.js` · HU-09
   - Escenario 1: el usuario de ese rol recibe 403 **en su siguiente petición** (FR-016).
   - Escenario 2: 409.
@@ -223,7 +223,7 @@
 
 - [X] T049 [P] Actualizar el README: endpoints de roles y permisos, bases `dentalcare_dev`/`dentalcare_test` y cómo firmar un token mientras no exista el login · `README.md`
 - [X] T050 [P] Ejecutar paso a paso `quickstart.md` contra `dentalcare_dev` y corregir lo que no coincida · `specs/001-roles-permisos/quickstart.md`
-- [X] T051 `npm run test:coverage` con todas las pruebas en verde; cada RN-01..04 con su caso de éxito y de rechazo · `BACKEND/`
+- [X] T051 `npm run test:coverage` con todas las pruebas en verde; cada RN-01..03 y RN-25 con su caso de éxito y de rechazo · `BACKEND/`
 - [X] T052 `/speckit.analyze`: comprobar que cada FR-001..019 está cubierto por al menos una tarea y una prueba; sin violaciones de la constitución · `specs/001-roles-permisos/`
 - [X] T053 Abrir el PR `feature/001-roles-permisos` → `develop` con la trazabilidad HU/RF y la revisión de otro integrante (constitución, Gitflow)
 
@@ -266,8 +266,8 @@ Fase 1 (T001–T004) ──> Fase 2 (T005–T018) ──> US1 ──> US2 ──
 | FR-007 | T039–T040 | | FR-016 | T014, T045–T046 |
 | FR-008 | T037–T038 | | FR-017 | T044–T046 |
 | FR-009 | T027–T030 | | FR-018 | T047–T048 |
-| FR-019 (RN-04) | T023, T031, T044 | | RNF-SEG-04 / SC-002 | T012–T015 |
-| RN-01..04 | T005, T019, T023, T027, T031, T041, T044 | | | |
+| FR-019 (RN-25) | T023, T031, T044 | | RNF-SEG-04 / SC-002 | T012–T015 |
+| RN-01..03 y RN-25 | T005, T019, T023, T027, T031, T041, T044 | | | |
 
 ## Resultado de la verificación (2026-11-27)
 
@@ -280,7 +280,7 @@ Fase 1 (T001–T004) ──> Fase 2 (T005–T018) ──> US1 ──> US2 ──
   - Se agregó `npm run db:cargar`, porque el cliente `mysql` no estaba en el PATH.
   - El script protege la base v2 `dentalcare_bd`.
 - **Análisis de consistencia** (T052):
-  - FR-001..019, RN-01..04, SC-002 y RNF-SEG-04 tienen tarea **y** prueba con su ID en el nombre.
+  - FR-001..019, RN-01..03 y RN-25, SC-002 y RNF-SEG-04 tienen tarea **y** prueba con su ID en el nombre.
   - Los 25 escenarios de aceptación HU-01..HU-10 tienen prueba.
   - No hay SQL fuera de `models/`.
   - Hallazgo corregido: FR-009 no aparecía en el nombre de ninguna prueba.

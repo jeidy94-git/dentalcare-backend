@@ -83,7 +83,7 @@ INSERT INTO `PERMISO` (`id_permiso`, `modulo`, `accion`, `nombre`, `descripcion`
 -- Asignación de transición desde los permisos de la BD v2 (research R-02).
 -- Cada spec la confirma al implementar su módulo. Todo rol tiene al menos un permiso (RN-02).
 
--- ADMINISTRADOR: todo el catálogo (incluye roles.*, protegidos por RN-04).
+-- ADMINISTRADOR: todo el catálogo (incluye roles.*, protegidos por RN-25).
 INSERT INTO `ROL_PERMISO` (`id_rol`, `id_permiso`)
 SELECT 1, `id_permiso` FROM `PERMISO`;
 

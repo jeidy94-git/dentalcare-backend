@@ -16,7 +16,8 @@
 - Q: ¿Cómo detecta el servidor que el rol cambió mientras el formulario de edición estaba abierto (FR-004)? → A: Por bloqueo optimista con `ROL.updated_at`. El cliente reenvía el `updatedAt` que recibió al abrir el formulario; si no coincide con el actual, el servidor responde 409 `DATOS_DESACTUALIZADOS`. El límite de 20 minutos lo aplica el frontend, que obliga a recargar.
 - Q: ¿Se puede eliminar un rol que solo tiene usuarios inactivos (HU-07)? → A: No. Un rol se elimina físicamente solo si no tiene **ningún** usuario (ni activo ni inactivo), porque `USUARIO.id_rol` es obligatorio. En otro caso responde 409 indicando cuántos usuarios tiene.
 - Q: ¿Cómo se cumple RNF-SEG-04 (403 sin permiso) si el inicio de sesión es de la spec 003? → A: Esta spec crea los middlewares transversales `autenticar` (verifica el JWT Bearer) y `autorizar('<modulo>.<accion>')`. Los permisos se leen de la BD en cada petición, no del token, para que FR-016 aplique en la siguiente petición. El endpoint de login llega en la spec 003; mientras tanto, las pruebas firman los tokens directamente.
-- Q: ¿Se pueden retirar del rol ADMINISTRADOR los permisos de administración de roles? → A: No. Se agrega **RN-04**: los permisos `roles.*` del rol base ADMINISTRADOR están protegidos, porque sin ellos nadie podría volver a administrar roles.
+- Q: ¿Se pueden retirar del rol ADMINISTRADOR los permisos de administración de roles? → A: No. Se agrega **RN-25**: los permisos `roles.*` del rol base ADMINISTRADOR están protegidos, porque sin ellos nadie podría volver a administrar roles.
+  - *Nota 2026-11-28*: se había publicado como RN-04, pero las RN tienen numeración **global** en el proyecto (RN-01..RN-24 en las specs 001–012) y RN-04 pertenece a la spec 002. Se renumera a **RN-25**, el siguiente número libre. El código de error `PERMISO_PROTEGIDO` y FR-019 no cambian.
 - Decisiones derivadas (sin regla de negocio nueva):
   - `DELETE` responde 200 con `{ "eliminado": true }` (constitución v1.0.1).
   - `PUT /roles/:id/permisos` reemplaza el conjunto completo de permisos del rol (seleccionar o deseleccionar en la misma vista, HU-08 y HU-10).
@@ -164,7 +165,7 @@
 
 - Formulario de edición abierto más de 20 minutos: al guardar, el sistema informa que los datos pudieron cambiar y pide recargar (409).
 - Se intenta retirar el último permiso del rol: se rechaza.
-- Se intenta quitar al rol ADMINISTRADOR un permiso `roles.*`, ya sea retirándolo o reemplazando su lista: se rechaza (409, RN-04).
+- Se intenta quitar al rol ADMINISTRADOR un permiso `roles.*`, ya sea retirándolo o reemplazando su lista: se rechaza (409, RN-25).
 
 ## Requerimientos (Requirements) *(obligatorio)*
 
@@ -188,7 +189,7 @@
 - **FR-016**: El sistema DEBE desasociar permisos de un rol y limitar inmediatamente las funciones de sus usuarios; por eso los permisos se consultan en la BD en cada petición autenticada. *(RF-ROL-16 · HU-09)*
 - **FR-017**: El sistema DEBE impedir retirar el último permiso de un rol. *(RF-ROL-17 · HU-09)*
 - **FR-018**: El sistema DEBE listar los permisos de un rol con su módulo y permitir seleccionarlos o deseleccionarlos desde la misma vista. *(RF-ROL-18 · HU-10)*
-- **FR-019**: El sistema DEBE impedir que el rol base ADMINISTRADOR pierda cualquiera de los permisos `roles.*`, al retirar un permiso, al reemplazar sus permisos o al editar el rol, y responder 409 `PERMISO_PROTEGIDO`. *(RN-04 · HU-02, HU-08, HU-09)*
+- **FR-019**: El sistema DEBE impedir que el rol base ADMINISTRADOR pierda cualquiera de los permisos `roles.*`, al retirar un permiso, al reemplazar sus permisos o al editar el rol, y responder 409 `PERMISO_PROTEGIDO`. *(RN-25 · HU-02, HU-08, HU-09)*
 
 ### Requerimientos no funcionales aplicables
 
@@ -280,7 +281,7 @@ Detalle orientativo para el plan técnico. No reemplaza las decisiones del plan,
 - **RN-01**: El sistema arranca con los roles base Administrador, Recepcionista, Especialista y Paciente; los roles base no se eliminan.
 - **RN-02**: Todo rol tiene al menos un permiso; el nombre del rol es único.
 - **RN-03**: Al inactivar un rol se inactivan sus usuarios (previa confirmación); no se elimina un rol con usuarios (activos o inactivos) ni un rol base.
-- **RN-04**: El rol base ADMINISTRADOR conserva siempre los permisos `roles.ver`, `roles.crear`, `roles.editar`, `roles.cambiar_estado` y `roles.eliminar`; no se le pueden retirar.
+- **RN-25**: El rol base ADMINISTRADOR conserva siempre los permisos `roles.ver`, `roles.crear`, `roles.editar`, `roles.cambiar_estado` y `roles.eliminar`; no se le pueden retirar.
 
 **Validaciones de campos por historia:**
 
