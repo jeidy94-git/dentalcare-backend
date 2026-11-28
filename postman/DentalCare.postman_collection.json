@@ -23,6 +23,8 @@
           "    return datos + '.' + b64url(CryptoJS.HmacSHA256(datos, secreto));",
           "}",
           "pm.collectionVariables.set('tokenAdmin', firmar(Number(pm.variables.get('idUsuarioAdmin')), 3600));",
+          "pm.collectionVariables.set('tokenRecepcion', firmar(Number(pm.variables.get('idUsuarioRecepcion')), 3600));",
+          "pm.collectionVariables.set('tokenEspecialista', firmar(Number(pm.variables.get('idUsuarioEspecialista')), 3600));",
           "pm.collectionVariables.set('tokenPaciente', firmar(Number(pm.variables.get('idUsuarioPaciente')), 3600));",
           "pm.collectionVariables.set('tokenVencido', firmar(Number(pm.variables.get('idUsuarioAdmin')), -60));",
           "})();"
@@ -66,6 +68,30 @@
     },
     {
       "key": "updatedAtViejo",
+      "value": ""
+    },
+    {
+      "key": "tokenRecepcion",
+      "value": ""
+    },
+    {
+      "key": "tokenEspecialista",
+      "value": ""
+    },
+    {
+      "key": "idUsuario",
+      "value": ""
+    },
+    {
+      "key": "updatedAtUsuario",
+      "value": ""
+    },
+    {
+      "key": "updatedAtUsuarioViejo",
+      "value": ""
+    },
+    {
+      "key": "updatedAtPerfil",
       "value": ""
     }
   ],
@@ -1478,7 +1504,7 @@
         },
         {
           "name": "HU-07 · Eliminar un rol",
-          "description": "RF-ROL-12 · RF-ROL-13 · RN-01. El 409 ROL_CON_USUARIOS necesita asignar usuarios (spec 002); por ahora se prueba en Jest.",
+          "description": "RF-ROL-12 · RF-ROL-13 · RN-01. El 409 ROL_CON_USUARIOS se prueba en la carpeta 002 (necesita asignar usuarios al rol).",
           "item": [
             {
               "name": "409 · eliminar un rol base",
@@ -1551,6 +1577,1498 @@
                     "exec": [
                       "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
                       "pm.test('error.code = ROL_NO_EXISTE', () => pm.expect(pm.response.json().error.code).to.eql('ROL_NO_EXISTE'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "002 - Gestión de Usuarios",
+      "description": "Spec 002 · HU-11..HU-19 · contrato: specs/002-gestion-usuarios/contracts/usuarios.api.md",
+      "item": [
+        {
+          "name": "Seguridad (401 · 403)",
+          "description": "RNF-SEG-04 · permisos por actor (research R-02)",
+          "item": [
+            {
+              "name": "401 · sin token",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/usuarios"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('error.code = TOKEN_REQUERIDO', () => pm.expect(pm.response.json().error.code).to.eql('TOKEN_REQUERIDO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · paciente sin usuarios.ver",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · recepcionista sin usuarios.crear",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Valentina\",\n  \"apellido\": \"Ríos\",\n  \"correo\": \"Valentina.Rios@gmail.com\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1040555001\",\n  \"celular\": \"3105550001\",\n  \"direccion\": \"Calle 5 # 6-07\",\n  \"ciudad\": \"Rionegro\",\n  \"idRol\": 3,\n  \"contrasena\": \"Segura2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-11 · Registrar un usuario",
+          "description": "RF-USR-01 · RF-USR-02 · RN-04",
+          "item": [
+            {
+              "name": "201 · registrar Valentina (especialista)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Valentina\",\n  \"apellido\": \"Ríos\",\n  \"correo\": \"Valentina.Rios@gmail.com\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1040555001\",\n  \"celular\": \"3105550001\",\n  \"direccion\": \"Calle 5 # 6-07\",\n  \"ciudad\": \"Rionegro\",\n  \"idRol\": 3,\n  \"contrasena\": \"Segura2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('activo, correo en minúsculas', () => { pm.expect(d.estado).to.eql('ACTIVO'); pm.expect(d.correo).to.eql('valentina.rios@gmail.com'); });",
+                      "pm.test('sin datos de autenticación', () => pm.expect(pm.response.text()).to.not.match(/contrasena|password|\\$2[aby]\\$/i));",
+                      "pm.collectionVariables.set('idUsuario', d.idUsuario);",
+                      "pm.collectionVariables.set('updatedAtUsuario', d.updatedAt);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · correo y documento ya registrados",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Valentina\",\n  \"apellido\": \"Ríos\",\n  \"correo\": \"ADMIN@dentalcare.com\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1036000101\",\n  \"celular\": \"3229998888\",\n  \"direccion\": \"Calle 5 # 6-07\",\n  \"ciudad\": \"Rionegro\",\n  \"idRol\": 3,\n  \"contrasena\": \"Segura2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = DUPLICADO', () => pm.expect(pm.response.json().error.code).to.eql('DUPLICADO'));",
+                      "pm.test('indica cuáles', () => pm.expect(Object.keys(pm.response.json().error.details).sort()).to.eql(['correo', 'numeroDocumento']));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · campos vacíos y sin rol",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Sin datos\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));",
+                      "pm.test('señala idRol y contrasena', () => pm.expect(pm.response.json().error.details).to.include.keys('idRol', 'contrasena'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · contraseña sin mayúscula ni número",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Valentina\",\n  \"apellido\": \"Ríos\",\n  \"correo\": \"otra@x.co\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"55555\",\n  \"celular\": \"3101112222\",\n  \"direccion\": \"Calle 5 # 6-07\",\n  \"ciudad\": \"Rionegro\",\n  \"idRol\": 3,\n  \"contrasena\": \"debilsiempre\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-12 / HU-13 · Listar y buscar usuarios",
+          "description": "RF-USR-03 · RF-USR-04",
+          "item": [
+            {
+              "name": "200 · listado (recepcionista)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('7 usuarios paginados', () => pm.expect(pm.response.json().meta).to.eql({ page: 1, limit: 10, total: 7 }));",
+                      "pm.test('sin datos de autenticación', () => pm.expect(pm.response.text()).to.not.match(/contrasena|password|\\$2[aby]\\$/i));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · página 2 de 4 en 4",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios?page=2&limit=4"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('3 filas', () => pm.expect(pm.response.json().data).to.have.lengthOf(3));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · buscar «1036»",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios?q=1036"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('solo los 2 pacientes', () => pm.expect(pm.response.json().data.map(u => u.idUsuario).sort()).to.eql([16, 17]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · filtrar inactivos",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios?estado=inactivo"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('solo Sofía', () => pm.expect(pm.response.json().data.map(u => u.idUsuario)).to.eql([4]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · sin coincidencias",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios?q=zzz"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('data vacía y total 0', () => { const b = pm.response.json(); pm.expect(b.data).to.eql([]); pm.expect(b.meta.total).to.eql(0); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · estado inválido",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios?estado=borrado"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-14 · Detalle de un usuario",
+          "description": "RF-USR-05",
+          "item": [
+            {
+              "name": "200 · detalle sin contraseña",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/{{idUsuario}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('trae datos personales y rol', () => pm.expect(d).to.include.keys('numeroDocumento', 'celular', 'direccion', 'ciudad', 'nombreRol'));",
+                      "pm.test('sin datos de autenticación', () => pm.expect(pm.response.text()).to.not.match(/contrasena|password|\\$2[aby]\\$/i));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 · usuario inexistente",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/999"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                      "pm.test('error.code = USUARIO_NO_EXISTE', () => pm.expect(pm.response.json().error.code).to.eql('USUARIO_NO_EXISTE'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · id no numérico",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/abc"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-15 · Editar un usuario",
+          "description": "RF-USR-06 · RF-USR-07 · RN-04 · RN-05 · RN-26 · RN-27",
+          "item": [
+            {
+              "name": "200 · cambiar celular y ciudad",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/{{idUsuario}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Valentina\",\n  \"apellido\": \"Ríos\",\n  \"correo\": \"Valentina.Rios@gmail.com\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1040555001\",\n  \"celular\": \"3125550099\",\n  \"direccion\": \"Calle 5 # 6-07\",\n  \"ciudad\": \"Medellín\",\n  \"idRol\": 3,\n  \"updatedAt\": \"{{updatedAtUsuario}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('datos actualizados', () => { pm.expect(d.celular).to.eql('3125550099'); pm.expect(d.ciudad).to.eql('Medellín'); });",
+                      "pm.collectionVariables.set('updatedAtUsuarioViejo', pm.collectionVariables.get('updatedAtUsuario'));",
+                      "pm.collectionVariables.set('updatedAtUsuario', d.updatedAt);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · formulario desactualizado",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/{{idUsuario}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Valentina\",\n  \"apellido\": \"Ríos\",\n  \"correo\": \"Valentina.Rios@gmail.com\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1040555001\",\n  \"celular\": \"3105550001\",\n  \"direccion\": \"Calle 5 # 6-07\",\n  \"ciudad\": \"Guarne\",\n  \"idRol\": 3,\n  \"updatedAt\": \"{{updatedAtUsuarioViejo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = DATOS_DESACTUALIZADOS', () => pm.expect(pm.response.json().error.code).to.eql('DATOS_DESACTUALIZADOS'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · correo de otro usuario",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/{{idUsuario}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Valentina\",\n  \"apellido\": \"Ríos\",\n  \"correo\": \"admin@dentalcare.com\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1040555001\",\n  \"celular\": \"3105550001\",\n  \"direccion\": \"Calle 5 # 6-07\",\n  \"ciudad\": \"Rionegro\",\n  \"idRol\": 3,\n  \"updatedAt\": \"{{updatedAtUsuario}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = DUPLICADO', () => pm.expect(pm.response.json().error.code).to.eql('DUPLICADO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · recepcionista cambia el rol (RN-26)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/{{idUsuario}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Valentina\",\n  \"apellido\": \"Ríos\",\n  \"correo\": \"Valentina.Rios@gmail.com\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1040555001\",\n  \"celular\": \"3105550001\",\n  \"direccion\": \"Calle 5 # 6-07\",\n  \"ciudad\": \"Rionegro\",\n  \"idRol\": 1,\n  \"updatedAt\": \"{{updatedAtUsuario}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · quitarle el rol al único administrador (RN-27)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/1",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Laura\",\n  \"apellido\": \"Gómez\",\n  \"correo\": \"admin@dentalcare.com\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1010101001\",\n  \"celular\": \"3009990001\",\n  \"direccion\": \"Carrera 50 # 49-20\",\n  \"ciudad\": \"Rionegro\",\n  \"idRol\": 2,\n  \"updatedAt\": \"{{updatedAtUsuario}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = ULTIMO_ADMINISTRADOR', () => pm.expect(pm.response.json().error.code).to.eql('ULTIMO_ADMINISTRADOR'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · editar un usuario inactivo",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/4",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Sofía\",\n  \"apellido\": \"López\",\n  \"correo\": \"dra.sofia@dentalcare.com\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1010101004\",\n  \"celular\": \"3009990004\",\n  \"direccion\": \"Calle 43 # 55-08\",\n  \"ciudad\": \"Rionegro\",\n  \"idRol\": 3,\n  \"updatedAt\": \"{{updatedAtUsuario}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = USUARIO_INACTIVO', () => pm.expect(pm.response.json().error.code).to.eql('USUARIO_INACTIVO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · campo vacío",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/{{idUsuario}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Valentina\",\n  \"apellido\": \"\",\n  \"correo\": \"Valentina.Rios@gmail.com\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1040555001\",\n  \"celular\": \"3105550001\",\n  \"direccion\": \"Calle 5 # 6-07\",\n  \"ciudad\": \"Rionegro\",\n  \"idRol\": 3,\n  \"updatedAt\": \"{{updatedAtUsuario}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-16 · Cambiar el estado",
+          "description": "RF-USR-08 · RF-USR-09 · RN-26 · RN-27",
+          "item": [
+            {
+              "name": "200 · inactivar a Roberto (recepcionista)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/3/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"inactivo\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('INACTIVO', () => pm.expect(pm.response.json().data.estado).to.eql('INACTIVO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 · el inactivado ya no puede actuar (FR-009)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenEspecialista}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/me"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('error.code = SESION_INVALIDA', () => pm.expect(pm.response.json().error.code).to.eql('SESION_INVALIDA'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · mismo estado",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/3/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"INACTIVO\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = MISMO_ESTADO', () => pm.expect(pm.response.json().error.code).to.eql('MISMO_ESTADO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · reactivar a Roberto",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/3/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"ACTIVO\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · Roberto recupera el acceso",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenEspecialista}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/me"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · inactivar al único administrador (RN-27)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/1/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"INACTIVO\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = ULTIMO_ADMINISTRADOR', () => pm.expect(pm.response.json().error.code).to.eql('ULTIMO_ADMINISTRADOR'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · recepcionista inactiva a un administrador (RN-26)",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/1/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"INACTIVO\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · estado inválido",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/3/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"PAUSADO\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-18 · Mi perfil",
+          "description": "RF-USR-11",
+          "item": [
+            {
+              "name": "200 · el paciente ve su perfil",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/me"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('es Andrés', () => pm.expect(d.idUsuario).to.eql(16));",
+                      "pm.collectionVariables.set('updatedAtPerfil', d.updatedAt);",
+                      "pm.test('sin datos de autenticación', () => pm.expect(pm.response.text()).to.not.match(/contrasena|password|\\$2[aby]\\$/i));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · edita celular y dirección; rol y estado no cambian",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/me",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Andrés\",\n  \"apellido\": \"Galvis\",\n  \"correo\": \"andres.galvis@gmail.com\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1036000101\",\n  \"celular\": \"3135550016\",\n  \"direccion\": \"Carrera 1 # 2-03\",\n  \"ciudad\": \"Rionegro\",\n  \"idRol\": 1,\n  \"estado\": \"INACTIVO\",\n  \"updatedAt\": \"{{updatedAtPerfil}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('sigue PACIENTE y ACTIVO', () => { pm.expect(d.idRol).to.eql(4); pm.expect(d.estado).to.eql('ACTIVO'); pm.expect(d.celular).to.eql('3135550016'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · campo vacío",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/me",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Andrés\",\n  \"apellido\": \"Galvis\",\n  \"correo\": \"andres.galvis@gmail.com\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1036000101\",\n  \"celular\": \"3001110001\",\n  \"direccion\": \"Calle 10 # 43-12\",\n  \"ciudad\": \"\",\n  \"updatedAt\": \"{{updatedAtPerfil}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-17 · Eliminar un usuario",
+          "description": "RF-USR-10 · RN-05",
+          "item": [
+            {
+              "name": "409 · usuario activo",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/2"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = USUARIO_ACTIVO', () => pm.expect(pm.response.json().error.code).to.eql('USUARIO_ACTIVO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · recepcionista sin usuarios.eliminar",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/4"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · eliminar a Sofía (inactiva, sin pendientes)",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/4"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('data = { eliminado: true }', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 · ya no existe",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/4"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                      "pm.test('error.code = USUARIO_NO_EXISTE', () => pm.expect(pm.response.json().error.code).to.eql('USUARIO_NO_EXISTE'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-19 · Reporte de usuarios",
+          "description": "RF-USR-12",
+          "item": [
+            {
+              "name": "200 · reporte con totales",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/reportes/usuarios"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('totales coherentes', () => { pm.expect(d.totales.total).to.eql(d.usuarios.length); pm.expect(d.totales.porEstado.ACTIVO + d.totales.porEstado.INACTIVO).to.eql(d.totales.total); });",
+                      "pm.test('sin datos de autenticación', () => pm.expect(pm.response.text()).to.not.match(/contrasena|password|\\$2[aby]\\$/i));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · filtrado por rol PACIENTE",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/reportes/usuarios?rol=4"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('2 pacientes', () => pm.expect(pm.response.json().data.totales.total).to.eql(2));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · exportar CSV dentro del sobre C3",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/reportes/usuarios?formato=csv"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('CSV con BOM y encabezados', () => { const d = pm.response.json().data; pm.expect(d.tipoContenido).to.eql('text/csv;charset=utf-8'); pm.expect(d.contenido.startsWith('\\uFEFFNombre;Apellido;')).to.be.true; });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · PDF (lo imprime el frontend)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/reportes/usuarios?formato=pdf"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = FORMATO_NO_SOPORTADO', () => pm.expect(pm.response.json().error.code).to.eql('FORMATO_NO_SOPORTADO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · recepcionista",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/reportes/usuarios"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Integración con la spec 001",
+          "description": "Cierra el escenario HU-07 esc. 2 de la spec 001 en Postman.",
+          "item": [
+            {
+              "name": "201 · asignar un usuario al rol AUXILIAR",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Valentina\",\n  \"apellido\": \"Ríos\",\n  \"correo\": \"auxiliar@dentalcare.com\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1040555002\",\n  \"celular\": \"3105550002\",\n  \"direccion\": \"Calle 5 # 6-07\",\n  \"ciudad\": \"Rionegro\",\n  \"idRol\": 5,\n  \"contrasena\": \"Segura2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · eliminar un rol con usuarios (RN-03)",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/roles/5"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = ROL_CON_USUARIOS', () => pm.expect(pm.response.json().error.code).to.eql('ROL_CON_USUARIOS'));"
                     ]
                   }
                 }

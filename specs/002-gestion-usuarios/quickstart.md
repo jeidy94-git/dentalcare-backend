@@ -22,7 +22,7 @@ curl -H "Authorization: Bearer $TOKEN" "http://localhost:3000/api/v1/usuarios?q=
 curl -H "Authorization: Bearer $TOKEN" http://localhost:3000/api/v1/usuarios/me
 ```
 
-## 3. Resultados esperados
+## 3. Resultados esperados (verificados el 2026-11-28 contra el servidor real)
 
 | Caso | Resultado |
 |---|---|

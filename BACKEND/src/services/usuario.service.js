@@ -285,7 +285,7 @@ class UsuarioService {
         }
     }
 
-    /** UPDATE con bloqueo optimista; si pierde el rol ADMINISTRADOR, verifica RN-27 en la misma transacción. */
+    /** Guarda con bloqueo optimista; si pierde el rol ADMINISTRADOR, verifica RN-27 en la misma transacción. */
     async #guardarConVersion(idUsuario, limpios, updatedAt, pierdeAdministracion) {
         await db.transaccion(async (tx) => {
             if (pierdeAdministracion) await this.verificarNoEsUltimoAdministrador(idUsuario, tx);

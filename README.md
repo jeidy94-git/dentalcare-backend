@@ -16,7 +16,9 @@ Sistema de gestión del consultorio odontológico. Monolito **Node.js 20 + Expre
 │   │   ├── models/         Consultas SQL
 │   │   ├── middlewares/    Manejo global de errores, autenticación, validación
 │   │   └── utils/          Contrato de respuesta, validaciones, errores
-│   └── tests/              Jest + Supertest
+│   ├── tests/              Jest + Supertest (unit/ e integration/)
+│   ├── scripts/            db:cargar, test:postman, postman:generar
+│   └── legacy/             Código v2 de referencia que aún no se reescribe (no se ejecuta)
 ├── FRONTEND/
 ├── .specify/memory/        constitution.md (Spec-Kit)
 ├── specs/NNN-modulo/       spec.md · plan.md · tasks.md (una carpeta por spec)
@@ -71,7 +73,9 @@ Verificación: `GET http://localhost:3000/api/v1/health`.
 
 ## Pruebas de API con Postman y Newman (C8)
 
-En [`postman/`](postman/) están la colección `DentalCare.postman_collection.json` y el entorno `DentalCare.postman_environment.json`. Cada spec tiene su carpeta (`001 - Roles y Permisos`) con los casos de éxito y de error (400, 401, 403, 404, 409 y 422). Todas las respuestas se validan contra el contrato C3.
+En [`postman/`](postman/) están la colección `DentalCare.postman_collection.json` y el entorno `DentalCare.postman_environment.json`. Cada spec tiene su carpeta (`001 - Roles y Permisos`, `002 - Gestión de Usuarios`) con los casos de éxito y de error (400, 401, 403, 404, 409 y 422). Todas las respuestas se validan contra el contrato C3.
+
+La colección **se genera** con `npm run postman:generar` desde `BACKEND/scripts/generar-postman.js`: cada spec agrega allí su carpeta y no se edita el JSON a mano.
 
 ```bash
 cd BACKEND
@@ -114,6 +118,28 @@ Contrato completo en [`specs/001-roles-permisos/contracts/roles-permisos.api.md`
 | GET | `/api/v1/roles/:id/permisos` | `roles.ver` | HU-10 |
 | PUT | `/api/v1/roles/:id/permisos` | `roles.editar` | HU-08 |
 | DELETE | `/api/v1/roles/:id/permisos/:idPermiso` | `roles.editar` | HU-09 |
+
+### Spec 002: Gestión de usuarios
+
+Contrato completo en [`specs/002-gestion-usuarios/contracts/usuarios.api.md`](specs/002-gestion-usuarios/contracts/usuarios.api.md).
+
+| Método | Ruta | Permiso | HU |
+|---|---|---|---|
+| POST | `/api/v1/usuarios` | `usuarios.crear` | HU-11 |
+| GET | `/api/v1/usuarios?page&limit&q&rol&estado` | `usuarios.ver` | HU-12, HU-13 |
+| GET | `/api/v1/usuarios/:id` | `usuarios.ver` | HU-14 |
+| PUT | `/api/v1/usuarios/:id` (requiere `updatedAt`) | `usuarios.editar` | HU-15 |
+| PATCH | `/api/v1/usuarios/:id/estado` | `usuarios.cambiar_estado` | HU-16 |
+| DELETE | `/api/v1/usuarios/:id` | `usuarios.eliminar` | HU-17 |
+| GET / PUT | `/api/v1/usuarios/me` | solo autenticación | HU-18 |
+| GET | `/api/v1/reportes/usuarios?rol&estado&formato=json|csv` | `usuarios.ver` + `usuarios.crear` | HU-19 |
+
+**Reglas de las cuentas:**
+- Ninguna respuesta incluye la contraseña; se guarda con bcrypt de costo 10.
+- **RN-26**: Cambiar el rol de un usuario, o crear, editar, inactivar o eliminar una cuenta de administrador, exige además `roles.editar` → 403.
+- **RN-27**: Siempre queda al menos un administrador activo → 409 `ULTIMO_ADMINISTRADOR`.
+
+**Reporte en CSV:** viaja **dentro** del sobre C3: `data = { nombreArchivo, tipoContenido, contenido }`. El frontend lo descarga con un `Blob`, y el PDF lo genera con su vista de impresión.
 
 ## Contrato de respuesta (C3)
 

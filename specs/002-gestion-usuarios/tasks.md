@@ -177,11 +177,11 @@
 
 ## Fase 6: Cierre y verificación
 
-- [ ] T039 Agregar a la colección Postman la carpeta «002 - Usuarios», con éxito y errores 401/403/404/409/422 de cada historia, y correr `npm run test:postman` sin fallos · `postman/`, `BACKEND/scripts/generar-postman.js` · C8
-- [ ] T040 [P] Actualizar el README: endpoints de usuarios y reportes, `/usuarios/me` y CSV dentro de C3 · `README.md`
-- [ ] T041 [P] Ejecutar `quickstart.md` contra el servidor real y `dentalcare_dev` · `specs/002-gestion-usuarios/quickstart.md`
-- [ ] T042 `npm run test:coverage` en verde; RN-04, RN-05, RN-26 y RN-27 con caso de éxito y de rechazo · `BACKEND/`
-- [ ] T043 `/speckit.analyze`: FR-001..014 y RN con tarea y prueba; escenarios HU-11..HU-19; sin SQL fuera de `models/`; sin `contrasena_hash` en ninguna respuesta · `specs/002-gestion-usuarios/`
+- [X] T039 Agregar a la colección Postman la carpeta «002 - Usuarios», con éxito y errores 401/403/404/409/422 de cada historia, y correr `npm run test:postman` sin fallos · `postman/`, `BACKEND/scripts/generar-postman.js` · C8
+- [X] T040 [P] Actualizar el README: endpoints de usuarios y reportes, `/usuarios/me` y CSV dentro de C3 · `README.md`
+- [X] T041 [P] Ejecutar `quickstart.md` contra el servidor real y `dentalcare_dev` · `specs/002-gestion-usuarios/quickstart.md`
+- [X] T042 `npm run test:coverage` en verde; RN-04, RN-05, RN-26 y RN-27 con caso de éxito y de rechazo · `BACKEND/`
+- [X] T043 `/speckit.analyze`: FR-001..014 y RN con tarea y prueba; escenarios HU-11..HU-19; sin SQL fuera de `models/`; sin `contrasena_hash` en ninguna respuesta · `specs/002-gestion-usuarios/`
 - [ ] T044 Abrir el PR `feature/002-gestion-usuarios` → `develop` con la trazabilidad HU/RF y hacer el merge · GitHub
 
 ---
@@ -214,3 +214,18 @@ Fase 1 (T001–T002) ──> Fase 2 (T003–T012) ──> US1 ──> US2 ──
 | FR-006 | T027–T030 | | FR-013 (RN-26) | T011, T013, T019, T027, T033 |
 | FR-007 | T027–T029 | | FR-014 (RN-27) | T011, T019–T021, T027 |
 | RN-04 | T003, T013, T027 | | RN-05 | T009, T033 |
+
+## Resultado de la verificación (2026-11-28)
+
+- **Jest** (T042): 212 pruebas en verde (unitarias + integración contra MySQL 8.0.36).
+- **Cobertura del código de la spec**: Servicios de usuario, reporte y pendientes, `usuario.model`, `csv.js` y controladores al 100 % de líneas. El global de `src/` es 93 %.
+- **Newman** (T039): La colección tiene 90 peticiones (45 de la 001 y 45 de la 002) y pasa con 307 aserciones y 0 fallos.
+  - La carpeta 002 cubre los códigos 200, 201, 401, 403, 404, 409 y 422 en las 9 historias.
+  - Además cierra en Postman el 409 `ROL_CON_USUARIOS` de la spec 001.
+- **Guía rápida** (T041): Los 8 casos de `quickstart.md` se verificaron contra el servidor real y `dentalcare_dev`.
+- **Análisis de consistencia** (T043):
+  - FR-001..014 y las reglas RN-04, RN-05, RN-26 y RN-27 tienen tarea **y** prueba con su ID en el nombre.
+  - Los 21 escenarios de HU-11..HU-19 tienen prueba.
+  - No hay SQL fuera de `models/`. Se corrigió un falso positivo: la palabra «UPDATE» aparecía en un comentario.
+  - `contrasena_hash` solo aparece en `usuario.model` y ninguna lectura la selecciona.
+- **Constitución**: Sin excepciones nuevas.
