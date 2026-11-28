@@ -103,6 +103,10 @@
       "value": ""
     },
     {
+      "key": "tokenValentina",
+      "value": ""
+    },
+    {
       "key": "idRegistrado",
       "value": ""
     },
@@ -2395,7 +2399,42 @@
           "description": "RF-USR-08 · RF-USR-09 · RN-26 · RN-27",
           "item": [
             {
-              "name": "200 · inactivar a Roberto (recepcionista)",
+              "name": "200 · login de Valentina",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"correo\": \"valentina.rios@gmail.com\",\n  \"contrasena\": \"Segura2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.collectionVariables.set('tokenValentina', pm.response.json().data.token);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · inactivar a Valentina (recepcionista)",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -2408,7 +2447,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": "{{baseUrl}}/usuarios/3/estado",
+                "url": "{{baseUrl}}/usuarios/{{idUsuario}}/estado",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"estado\": \"inactivo\"\n}",
@@ -2434,13 +2473,13 @@
               ]
             },
             {
-              "name": "401 · el inactivado ya no puede actuar (FR-009)",
+              "name": "401 · la inactivada ya no puede actuar (FR-009)",
               "request": {
                 "method": "GET",
                 "header": [
                   {
                     "key": "Authorization",
-                    "value": "Bearer {{tokenEspecialista}}"
+                    "value": "Bearer {{tokenValentina}}"
                   }
                 ],
                 "url": "{{baseUrl}}/usuarios/me"
@@ -2472,7 +2511,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": "{{baseUrl}}/usuarios/3/estado",
+                "url": "{{baseUrl}}/usuarios/{{idUsuario}}/estado",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"estado\": \"INACTIVO\"\n}",
@@ -2497,7 +2536,7 @@
               ]
             },
             {
-              "name": "200 · reactivar a Roberto",
+              "name": "200 · reactivar a Valentina",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -2510,7 +2549,7 @@
                     "value": "application/json"
                   }
                 ],
-                "url": "{{baseUrl}}/usuarios/3/estado",
+                "url": "{{baseUrl}}/usuarios/{{idUsuario}}/estado",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"estado\": \"ACTIVO\"\n}",
@@ -2535,13 +2574,13 @@
               ]
             },
             {
-              "name": "200 · Roberto recupera el acceso",
+              "name": "200 · Valentina recupera el acceso",
               "request": {
                 "method": "GET",
                 "header": [
                   {
                     "key": "Authorization",
-                    "value": "Bearer {{tokenEspecialista}}"
+                    "value": "Bearer {{tokenValentina}}"
                   }
                 ],
                 "url": "{{baseUrl}}/usuarios/me"

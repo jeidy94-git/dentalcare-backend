@@ -14,6 +14,7 @@ const path = require('path');
 // Antes de cargar dotenv y la app: base de pruebas y sin logs HTTP.
 process.env.DB_NAME = 'dentalcare_test';
 process.env.NODE_ENV = 'test';
+process.env.FESTIVOS_MODO = 'local'; // spec 008: Newman no depende de la red (Nager.Date se verifica en quickstart)
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
 
 const newman = require('newman');

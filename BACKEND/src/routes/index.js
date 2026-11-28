@@ -27,4 +27,10 @@ router.use('/reportes', require('./reporte.routes'));
 // Spec 007 · Tratamientos
 router.use('/tratamientos', require('./tratamiento.routes'));
 
+// Spec 008 · Citas (+ portales del especialista y del paciente, y disponibilidad)
+router.use('/citas', require('./cita.routes'));
+router.use('/disponibilidad', require('./disponibilidad.routes'));
+router.use('/especialistas', require('./especialista-citas.routes')); // la spec 004 agregará el suyo
+router.use('/pacientes', require('./paciente-citas.routes')); //         la spec 006 agregará el suyo
+
 module.exports = router;

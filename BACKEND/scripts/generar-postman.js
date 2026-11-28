@@ -14,6 +14,7 @@ const TOKENS = {
     invalido: 'token.mal.formado',
     login: '{{tokenLogin}}', // token real obtenido de POST /auth/login (spec 003)
     nuevo: '{{tokenNuevo}}', // token real del paciente registrado en la carpeta 003
+    valentina: '{{tokenValentina}}', // token real de la especialista registrada en la carpeta 002
 };
 
 /** Petición con pruebas de status y error.code. */
@@ -336,14 +337,20 @@ const u_hu15 = carpeta('HU-15 · Editar un usuario', [
 ], 'RF-USR-06 · RF-USR-07 · RN-04 · RN-05 · RN-26 · RN-27');
 
 const u_hu16 = carpeta('HU-16 · Cambiar el estado', [
-    peticion('200 · inactivar a Roberto (recepcionista)', 'PATCH', '/usuarios/3/estado', {
+    // Desde la spec 008 Roberto tiene citas futuras (no se puede inactivar sin reasignarlas): se usa a Valentina,
+    // la especialista registrada en HU-11, con un token real de su login.
+    peticion('200 · login de Valentina', 'POST', '/auth/login', {
+        auth: null, body: { correo: 'valentina.rios@gmail.com', contrasena: 'Segura2026' }, status: 200,
+        tests: ["pm.collectionVariables.set('tokenValentina', pm.response.json().data.token);"],
+    }),
+    peticion('200 · inactivar a Valentina (recepcionista)', 'PATCH', '/usuarios/{{idUsuario}}/estado', {
         auth: 'recepcion', body: { estado: 'inactivo' }, status: 200,
         tests: ["pm.test('INACTIVO', () => pm.expect(pm.response.json().data.estado).to.eql('INACTIVO'));"],
     }),
-    peticion('401 · el inactivado ya no puede actuar (FR-009)', 'GET', '/usuarios/me', { auth: 'especialista', status: 401, code: 'SESION_INVALIDA' }),
-    peticion('409 · mismo estado', 'PATCH', '/usuarios/3/estado', { body: { estado: 'INACTIVO' }, status: 409, code: 'MISMO_ESTADO' }),
-    peticion('200 · reactivar a Roberto', 'PATCH', '/usuarios/3/estado', { auth: 'recepcion', body: { estado: 'ACTIVO' }, status: 200 }),
-    peticion('200 · Roberto recupera el acceso', 'GET', '/usuarios/me', { auth: 'especialista', status: 200 }),
+    peticion('401 · la inactivada ya no puede actuar (FR-009)', 'GET', '/usuarios/me', { auth: 'valentina', status: 401, code: 'SESION_INVALIDA' }),
+    peticion('409 · mismo estado', 'PATCH', '/usuarios/{{idUsuario}}/estado', { body: { estado: 'INACTIVO' }, status: 409, code: 'MISMO_ESTADO' }),
+    peticion('200 · reactivar a Valentina', 'PATCH', '/usuarios/{{idUsuario}}/estado', { auth: 'recepcion', body: { estado: 'ACTIVO' }, status: 200 }),
+    peticion('200 · Valentina recupera el acceso', 'GET', '/usuarios/me', { auth: 'valentina', status: 200 }),
     peticion('409 · inactivar al único administrador (RN-27)', 'PATCH', '/usuarios/1/estado', {
         body: { estado: 'INACTIVO' }, status: 409, code: 'ULTIMO_ADMINISTRADOR',
     }),
@@ -673,6 +680,7 @@ const coleccion = {
         { key: 'updatedAtPerfil', value: '' },
         { key: 'tokenLogin', value: '' },
         { key: 'tokenNuevo', value: '' },
+        { key: 'tokenValentina', value: '' },
         { key: 'idRegistrado', value: '' },
         { key: 'idTratamiento', value: '' },
         { key: 'updatedAtTratamiento', value: '' },

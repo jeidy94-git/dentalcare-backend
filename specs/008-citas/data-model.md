@@ -53,11 +53,11 @@ Las validaciones de negocio de esas tablas (RN-07, RN-08 y RN-09) son de sus spe
 
 | Tabla | Datos |
 |---|---|
-| ESPECIALISTA | 1 = usuario 3 (Roberto Martínez, ACTIVO) · 2 = usuario 4 (Sofía López, INACTIVO) |
-| HORARIO | Roberto: lunes a viernes de 08:00 a 12:00 y de 14:00 a 18:00 (10 franjas) · Sofía: lunes de 08:00 a 12:00 |
+| ESPECIALISTA | 1 = usuario 3 (Roberto Martínez, ACTIVO). Solo él: las pruebas de la spec 002 eliminan a Sofía (usuario 4) y una FK lo impediría. El caso «especialista inactivo» se prueba con datos creados en la prueba |
+| HORARIO | Roberto: lunes a viernes de 08:00 a 12:00 y de 14:00 a 18:00 (10 franjas) |
 | NOVEDAD | Roberto, 2026-12-04 (viernes): VIGENTE de 08:00 a 11:00, «Capacitación en la tarde» |
 | CITA | 6 citas para mostrar la agenda: 4 PENDIENTES (diciembre de 2026, evitando el festivo del 8 de diciembre; pacientes 1 y 2), 1 REALIZADA y 1 CANCELADA con motivo (noviembre de 2026). Ninguna usa el tratamiento 6, que la spec 007 elimina en sus pruebas |
 | CITA_TRATAMIENTO | Al menos 1 tratamiento por cita, con su precio |
 | ROL_PERMISO | RECEPCIONISTA recibe `citas.editar` |
 
-**Advertencia**: Los ids de usuario 3 y 4 de la semilla deben conservarse en la 004. Si su semilla usa otros, se ajusta el puerto o la semilla de la 008, según el contrato de integración.
+**Advertencia**: El usuario 3 (Roberto) debe conservarse como especialista 1 en la semilla de la 004. Si su semilla usa otros, se ajusta el puerto o la semilla de la 008, según el contrato de integración.

@@ -96,6 +96,8 @@ SELECT 2, `id_permiso` FROM `PERMISO` WHERE `nombre` IN (
   'horarios.ver', 'horarios.crear',
   -- Spec 002 (HU-12 a HU-16): el Recepcionista consulta, edita y cambia el estado de usuarios.
   'usuarios.ver', 'usuarios.editar', 'usuarios.cambiar_estado',
+  -- Spec 008 (HU-60, HU-63): la recepción edita citas y sus tratamientos.
+  'citas.editar',
   -- Spec 007 (HU-54, HU-55): el Recepcionista consulta el catálogo de tratamientos.
   'tratamientos.ver'
 );
@@ -157,3 +159,36 @@ INSERT INTO `TRATAMIENTO` (`id_tratamiento`, `nombre`, `descripcion`, `precio`, 
 (4, 'Tratamiento de conducto',       'Endodoncia unirradicular',                    350000.00,  90, 'ACTIVO'),
 (5, 'Diseño de sonrisa',             'Carillas estéticas',                         1500000.00, 120, 'ACTIVO'),
 (6, 'Blanqueamiento en consultorio', 'Blanqueamiento dental con lámpara LED',       450000.00,  60, 'INACTIVO');
+
+-- ============================================================================
+-- Spec 008 · Citas  (+ datos mínimos de las specs 004 y 005, que ellas reemplazan al fusionar)
+-- ============================================================================
+
+-- Especialista: Roberto Martínez (usuario 3). Solo él, para no amarrar a otros usuarios que las
+-- pruebas de la spec 002 inactivan o eliminan.
+INSERT INTO `ESPECIALISTA` (`id_especialista`, `id_usuario`, `estado`) VALUES (1, 3, 'ACTIVO');
+
+-- Horario de Roberto: lunes a viernes de 08:00 a 12:00 y de 14:00 a 18:00.
+INSERT INTO `HORARIO` (`id_horario`, `id_especialista`, `dia_semana`, `hora_inicio`, `hora_fin`, `consultorio`, `estado`) VALUES
+( 1, 1, 1, '08:00', '12:00', 'Consultorio 1', 'ACTIVO'), ( 2, 1, 1, '14:00', '18:00', 'Consultorio 1', 'ACTIVO'),
+( 3, 1, 2, '08:00', '12:00', 'Consultorio 1', 'ACTIVO'), ( 4, 1, 2, '14:00', '18:00', 'Consultorio 1', 'ACTIVO'),
+( 5, 1, 3, '08:00', '12:00', 'Consultorio 1', 'ACTIVO'), ( 6, 1, 3, '14:00', '18:00', 'Consultorio 1', 'ACTIVO'),
+( 7, 1, 4, '08:00', '12:00', 'Consultorio 1', 'ACTIVO'), ( 8, 1, 4, '14:00', '18:00', 'Consultorio 1', 'ACTIVO'),
+( 9, 1, 5, '08:00', '12:00', 'Consultorio 1', 'ACTIVO'), (10, 1, 5, '14:00', '18:00', 'Consultorio 1', 'ACTIVO');
+
+-- Novedad vigente: el viernes 2026-12-04 Roberto solo atiende de 08:00 a 11:00.
+INSERT INTO `NOVEDAD` (`id_novedad`, `id_especialista`, `fecha`, `hora_entrada`, `hora_salida`, `motivo`, `estado`) VALUES
+(1, 1, '2026-12-04', '08:00', '11:00', 'Capacitación en la tarde', 'VIGENTE');
+
+-- Citas de demostración (pacientes 1 = Andrés y 2 = Carolina). Pendientes en diciembre de 2026 sin el
+-- festivo del 8; realizada y cancelada en noviembre. Ninguna usa el tratamiento 6.
+INSERT INTO `CITA` (`id_cita`, `id_paciente`, `id_especialista`, `fecha`, `hora_inicio`, `hora_fin`, `descripcion`, `estado`, `motivo_cancelacion`, `origen`, `recordatorio_enviado`) VALUES
+(1, 1, 1, '2026-12-01', '09:00', '09:45', 'Limpieza semestral',         'PENDIENTE', NULL, 'RECEPCION', 0),
+(2, 2, 1, '2026-12-02', '10:00', '10:45', 'Resina en molar superior',   'PENDIENTE', NULL, 'PACIENTE',  0),
+(3, 1, 1, '2026-12-07', '14:00', '15:30', 'Endodoncia, segunda sesión', 'PENDIENTE', NULL, 'RECEPCION', 0),
+(4, 2, 1, '2026-12-10', '08:00', '08:30', 'Valoración de control',      'PENDIENTE', NULL, 'RECEPCION', 0),
+(5, 1, 1, '2026-11-20', '09:00', '09:30', 'Valoración inicial',         'REALIZADA', NULL, 'RECEPCION', 1),
+(6, 2, 1, '2026-11-23', '15:00', '15:45', 'Limpieza',                   'CANCELADA', 'La paciente reprogramará más adelante', 'PACIENTE', 0);
+
+INSERT INTO `CITA_TRATAMIENTO` (`id_cita`, `id_tratamiento`, `precio`) VALUES
+(1, 2, 120000.00), (2, 3, 90000.00), (3, 4, 350000.00), (4, 1, 50000.00), (5, 1, 50000.00), (6, 2, 120000.00);

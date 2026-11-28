@@ -22,6 +22,11 @@ SET NAMES utf8mb4;
 -- Limpieza (orden inverso de dependencias)
 -- ----------------------------------------------------------------------------
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS `CITA_TRATAMIENTO`;
+DROP TABLE IF EXISTS `CITA`;
+DROP TABLE IF EXISTS `NOVEDAD`;
+DROP TABLE IF EXISTS `HORARIO`;
+DROP TABLE IF EXISTS `ESPECIALISTA`;
 DROP TABLE IF EXISTS `TRATAMIENTO`;
 DROP TABLE IF EXISTS `LOG_AUDITORIA`;
 DROP TABLE IF EXISTS `TOKEN_RECUPERACION`;
@@ -189,10 +194,110 @@ CREATE TABLE `TRATAMIENTO` (
   CONSTRAINT `chk_tratamiento_estado` CHECK (`estado` IN ('ACTIVO', 'INACTIVO'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- ============================================================================
+-- PROPIEDAD DE LA SPEC 004 · Especialistas  (tabla MÍNIMA creada por la spec 008)
+-- La 004 reemplaza esta sección con su definición completa CONSERVANDO estas columnas
+-- (ver specs/008-citas/contracts/integracion-004-005-006.md). Los datos personales están en USUARIO.
+-- ============================================================================
+CREATE TABLE `ESPECIALISTA` (
+  `id_especialista` INT         NOT NULL AUTO_INCREMENT,
+  `id_usuario`      INT         NOT NULL,
+  `estado`          VARCHAR(20) NOT NULL DEFAULT 'ACTIVO',
+  `created_at`      DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at`      DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id_especialista`),
+  UNIQUE KEY `uq_especialista_usuario` (`id_usuario`),
+  CONSTRAINT `fk_especialista_usuario` FOREIGN KEY (`id_usuario`) REFERENCES `USUARIO` (`id_usuario`) ON UPDATE CASCADE,
+  CONSTRAINT `chk_especialista_estado` CHECK (`estado` IN ('ACTIVO', 'INACTIVO'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ============================================================================
+-- PROPIEDAD DE LA SPEC 005 · Horarios y novedades  (tablas MÍNIMAS creadas por la spec 008)
+-- La 005 las amplía (RN-08, RN-09, CRUD) conservando estas columnas y valores de estado.
+-- ============================================================================
+CREATE TABLE `HORARIO` (
+  `id_horario`      INT         NOT NULL AUTO_INCREMENT,
+  `id_especialista` INT         NOT NULL,
+  `dia_semana`      TINYINT     NOT NULL,                 -- 1 = lunes … 7 = domingo
+  `hora_inicio`     TIME        NOT NULL,
+  `hora_fin`        TIME        NOT NULL,
+  `consultorio`     VARCHAR(20) NULL,
+  `estado`          VARCHAR(20) NOT NULL DEFAULT 'ACTIVO',
+  `created_at`      DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at`      DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id_horario`),
+  KEY `idx_horario_especialista_dia` (`id_especialista`, `dia_semana`),
+  CONSTRAINT `fk_horario_especialista` FOREIGN KEY (`id_especialista`) REFERENCES `ESPECIALISTA` (`id_especialista`) ON UPDATE CASCADE,
+  CONSTRAINT `chk_horario_dia` CHECK (`dia_semana` BETWEEN 1 AND 7),
+  CONSTRAINT `chk_horario_horas` CHECK (`hora_fin` > `hora_inicio`),
+  CONSTRAINT `chk_horario_estado` CHECK (`estado` IN ('ACTIVO', 'INACTIVO'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `NOVEDAD` (
+  `id_novedad`      INT         NOT NULL AUTO_INCREMENT,
+  `id_especialista` INT         NOT NULL,
+  `fecha`           DATE        NOT NULL,
+  `hora_entrada`    TIME        NOT NULL,
+  `hora_salida`     TIME        NOT NULL,
+  `motivo`          TEXT        NOT NULL,
+  `estado`          VARCHAR(20) NOT NULL DEFAULT 'PENDIENTE',
+  `created_at`      DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at`      DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id_novedad`),
+  KEY `idx_novedad_especialista_fecha` (`id_especialista`, `fecha`),
+  CONSTRAINT `fk_novedad_especialista` FOREIGN KEY (`id_especialista`) REFERENCES `ESPECIALISTA` (`id_especialista`) ON UPDATE CASCADE,
+  CONSTRAINT `chk_novedad_horas` CHECK (`hora_salida` > `hora_entrada`),
+  CONSTRAINT `chk_novedad_estado` CHECK (`estado` IN ('PENDIENTE', 'VIGENTE', 'CANCELADA', 'TERMINADA'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- ============================================================================
+-- Spec 008 · Citas (RN-14, RN-15, RN-16, RN-28)
+-- Sin ON DELETE hacia PACIENTE, ESPECIALISTA ni TRATAMIENTO: con citas no se borran (RN-07, RN-11, RN-13).
+-- El no-cruce de horarios lo garantiza el servicio en una transacción con FOR UPDATE (research R-06).
+-- ============================================================================
+CREATE TABLE `CITA` (
+  `id_cita`               INT              NOT NULL AUTO_INCREMENT,
+  `id_paciente`           INT              NOT NULL,
+  `id_especialista`       INT              NOT NULL,
+  `fecha`                 DATE             NOT NULL,
+  `hora_inicio`           TIME             NOT NULL,
+  `hora_fin`              TIME             NOT NULL,
+  `descripcion`           VARCHAR(120)     NULL,
+  `estado`                VARCHAR(20)      NOT NULL DEFAULT 'PENDIENTE',
+  `motivo_cancelacion`    VARCHAR(200)     NULL,
+  `origen`                VARCHAR(20)      NOT NULL DEFAULT 'RECEPCION',
+  `recordatorio_enviado`  TINYINT(1)       NOT NULL DEFAULT 0,
+  `recordatorio_intentos` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  `created_at`            DATETIME(3)      NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at`            DATETIME(3)      NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id_cita`),
+  KEY `idx_cita_especialista_fecha` (`id_especialista`, `fecha`, `hora_inicio`),
+  KEY `idx_cita_paciente_fecha` (`id_paciente`, `fecha`),
+  KEY `idx_cita_estado_fecha` (`estado`, `fecha`),
+  CONSTRAINT `fk_cita_paciente` FOREIGN KEY (`id_paciente`) REFERENCES `PACIENTE` (`id_paciente`) ON UPDATE CASCADE,
+  CONSTRAINT `fk_cita_especialista` FOREIGN KEY (`id_especialista`) REFERENCES `ESPECIALISTA` (`id_especialista`) ON UPDATE CASCADE,
+  CONSTRAINT `chk_cita_horas` CHECK (`hora_fin` > `hora_inicio`),
+  CONSTRAINT `chk_cita_estado` CHECK (`estado` IN ('PENDIENTE', 'REALIZADA', 'CANCELADA')),
+  CONSTRAINT `chk_cita_motivo` CHECK (`estado` <> 'CANCELADA' OR `motivo_cancelacion` IS NOT NULL),
+  CONSTRAINT `chk_cita_origen` CHECK (`origen` IN ('RECEPCION', 'PACIENTE')),
+  CONSTRAINT `chk_cita_intentos` CHECK (`recordatorio_intentos` <= 3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Tratamientos de la cita con el precio vigente al agregarlos (FR-015). La PK impide repetirlos (RN-14).
+CREATE TABLE `CITA_TRATAMIENTO` (
+  `id_cita`        INT           NOT NULL,
+  `id_tratamiento` INT           NOT NULL,
+  `precio`         DECIMAL(12,2) NOT NULL,
+  PRIMARY KEY (`id_cita`, `id_tratamiento`),
+  KEY `idx_ct_tratamiento` (`id_tratamiento`),
+  CONSTRAINT `fk_ct_cita` FOREIGN KEY (`id_cita`) REFERENCES `CITA` (`id_cita`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_ct_tratamiento` FOREIGN KEY (`id_tratamiento`) REFERENCES `TRATAMIENTO` (`id_tratamiento`) ON UPDATE CASCADE,
+  CONSTRAINT `chk_ct_precio` CHECK (`precio` >= 1000)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 -- (pendiente) Tablas de las siguientes specs, en orden de dependencias:
--- 004-especialistas      ESPECIALISTA
--- 005-horarios-novedades HORARIO, NOVEDAD_OPERATIVA
+-- 004-especialistas      ampliación de ESPECIALISTA
+-- 005-horarios-novedades ampliación de HORARIO y NOVEDAD; ASISTENCIA
 -- 006-pacientes          PACIENTE (ampliación de la ficha mínima)
--- 008-citas              CITA
 -- 009-historia-clinica   HISTORIA_CLINICA, CONSULTA, CONSULTA_SERVICIO, ODONTOGRAMA, DIENTE
 -- 010-cobros-pagos       VENTA, PAGO_VENTA, METODO_PAGO

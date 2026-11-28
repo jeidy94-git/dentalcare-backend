@@ -16,25 +16,25 @@
 
 ## Fase 1: Preparación
 
-- [ ] T001 Agregar a `.env.example` las variables `FESTIVOS_MODO`, `FESTIVOS_URL`, `FESTIVOS_TIMEOUT_MS`, `FESTIVOS_EXCLUIR`, `FESTIVOS_INCLUIR`, `RECORDATORIOS_ACTIVOS`, `RECORDATORIO_ESPERA_MS` y `CONSULTORIO_DIRECCION`. En `tests/setup.js`, fijar `FESTIVOS_MODO=local` y `RECORDATORIO_ESPERA_MS=0` (sin red, deterministas) · `.env.example`, `BACKEND/tests/setup.js` · R-02, R-11
-- [ ] T002 [P] Ampliar `utils/fechas` con `ahoraBogota()`, `inicioDe(fecha, hora)`, `sumarMinutos(hora, min)`, `diaSemana(fecha)` (1 = lunes) y `rangoFechas`, con sus pruebas unitarias. Agregar el helper de pruebas `proximoDiaHabil(diaSemana, { semanas })`, que salta festivos · `BACKEND/src/utils/fechas.js`, `BACKEND/tests/unit/fechas.test.js`, `BACKEND/tests/helpers/fechas.js` · R-04
+- [X] T001 Agregar a `.env.example` las variables `FESTIVOS_MODO`, `FESTIVOS_URL`, `FESTIVOS_TIMEOUT_MS`, `FESTIVOS_EXCLUIR`, `FESTIVOS_INCLUIR`, `RECORDATORIOS_ACTIVOS`, `RECORDATORIO_ESPERA_MS` y `CONSULTORIO_DIRECCION`. En `tests/setup.js`, fijar `FESTIVOS_MODO=local` y `RECORDATORIO_ESPERA_MS=0` (sin red, deterministas) · `.env.example`, `BACKEND/tests/setup.js` · R-02, R-11
+- [X] T002 [P] Ampliar `utils/fechas` con `ahoraBogota()`, `inicioDe(fecha, hora)`, `sumarMinutos(hora, min)`, `diaSemana(fecha)` (1 = lunes) y `rangoFechas`, con sus pruebas unitarias. Agregar el helper de pruebas `proximoDiaHabil(diaSemana, { semanas })`, que salta festivos · `BACKEND/src/utils/fechas.js`, `BACKEND/tests/unit/fechas.test.js`, `BACKEND/tests/helpers/fechas.js` · R-04
 
 ## Fase 2: Base (bloquea todas las historias)
 
 ### Base de datos
 
-- [ ] T003 Agregar las tablas a `schema.sql` según data-model.md (con su `DROP` y sus índices) · `schema.sql` · R-01, RN-14
+- [X] T003 Agregar las tablas a `schema.sql` según data-model.md (con su `DROP` y sus índices) · `schema.sql` · R-01, RN-14
   - Mínimas de otras specs: `ESPECIALISTA` (sección «PROPIEDAD DE LA SPEC 004»), `HORARIO` y `NOVEDAD` («PROPIEDAD DE LA SPEC 005»).
   - Propias: `CITA` y `CITA_TRATAMIENTO`.
-- [ ] T004 Actualizar la semilla (las pendientes en diciembre de 2026 sin el día 8; ninguna con el tratamiento 6) · `seed.sql` · data-model
+- [X] T004 Actualizar la semilla (las pendientes en diciembre de 2026 sin el día 8; ninguna con el tratamiento 6) · `seed.sql` · data-model
   - 2 especialistas, 11 franjas de horario y 1 novedad VIGENTE.
   - 6 citas con sus tratamientos.
   - RECEPCIONISTA recibe `citas.editar`.
-- [ ] T005 [P] Registrar en `CAMBIOS.md`: las tablas mínimas (y quién las amplía), CITA y CITA_TRATAMIENTO (frente a la CITA v2: `fecha_hora` → `fecha` + horas, tratamientos N:M en lugar de `id_servicio`, estados nuevos), la semilla y el permiso nuevo · `CAMBIOS.md`
+- [X] T005 [P] Registrar en `CAMBIOS.md`: las tablas mínimas (y quién las amplía), CITA y CITA_TRATAMIENTO (frente a la CITA v2: `fecha_hora` → `fecha` + horas, tratamientos N:M en lugar de `id_servicio`, estados nuevos), la semilla y el permiso nuevo · `CAMBIOS.md`
 
 ### Festivos (RN-28)
 
-- [ ] T006 [P] Pruebas unitarias de `festivos.service` con `fetch` simulado · `BACKEND/tests/unit/festivos.service.test.js` · RN-28, FR-026, FR-027
+- [X] T006 [P] Pruebas unitarias de `festivos.service` con `fetch` simulado · `BACKEND/tests/unit/festivos.service.test.js` · RN-28, FR-026, FR-027
   - **Cálculo local 2026**: Coincide con las 18 fechas de ley que devolvió Nager.Date; la Pascua da Jueves Santo el 2 de abril; la Ley Emiliani mueve San José al 23 de marzo.
   - **Modo api**:
     - Primera consulta → `nager`; segunda → `cache`.
@@ -42,19 +42,19 @@
   - **Ajustes**: `FESTIVOS_EXCLUIR` y `FESTIVOS_INCLUIR`.
   - **`esFestivo`**: Navidad → `{ festivo: true, nombre: 'Navidad' }`.
   - **Año**: Fuera de 2000–2100 → 422.
-- [ ] T007 Crear `festivos.service.js` (`fetch` nativo con `AbortSignal.timeout`, caché de 24 h por año, cálculo local, ajustes, `festivosDe(anio)` y `esFestivo(fecha)`) · `BACKEND/src/services/festivos.service.js` · R-02
+- [X] T007 Crear `festivos.service.js` (`fetch` nativo con `AbortSignal.timeout`, caché de 24 h por año, cálculo local, ajustes, `festivosDe(anio)` y `esFestivo(fecha)`) · `BACKEND/src/services/festivos.service.js` · R-02
 
 ### Puertos e integración con 004, 005 y 006
 
-- [ ] T008 [P] Pruebas unitarias de los puertos · `BACKEND/tests/unit/integraciones.test.js` · R-01
+- [X] T008 [P] Pruebas unitarias de los puertos · `BACKEND/tests/unit/integraciones.test.js` · R-01
   - `configurar` reemplaza la implementación; un nombre desconocido o un método faltante → error.
   - Por defecto, `alertas` devuelve `[]` y `cobros`, `{ cobrada: false }`.
   - `agenda.franjasDelDia`:
     - Novedad VIGENTE → solo su franja.
     - Si no, las franjas activas del día de la semana.
     - Sin horario → `[]`.
-- [ ] T009 Crear `models/integracion.model.js` (SQL de las tablas mínimas, solo para los puertos) e `integraciones/{index,especialistas,agenda,pacientes,alertas,cobros}.js` · `BACKEND/src/integraciones/`, `BACKEND/src/models/integracion.model.js` · R-01
-- [ ] T010 [P] Crear `cita.model.js`; todas las funciones aceptan el ejecutor `db|tx` · `BACKEND/src/models/cita.model.js` · R-05, R-06, R-12
+- [X] T009 Crear `models/integracion.model.js` (SQL de las tablas mínimas, solo para los puertos) e `integraciones/{index,especialistas,agenda,pacientes,alertas,cobros}.js` · `BACKEND/src/integraciones/`, `BACKEND/src/models/integracion.model.js` · R-01
+- [X] T010 [P] Crear `cita.model.js`; todas las funciones aceptan el ejecutor `db|tx` · `BACKEND/src/models/cita.model.js` · R-05, R-06, R-12
   - `listar` y `contar` (filtros, alcance y `q`).
   - `buscarPorId`.
   - `tratamientosDe(ids[])`, en una sola consulta.
@@ -67,14 +67,14 @@
   - `eliminar`.
   - `pendientesParaRecordatorio` y `marcarRecordatorio`.
   - `usosDeTratamiento` y `futurasDeEspecialistaPorUsuario`.
-- [ ] T011 Crear el esqueleto de `cita.service.js` · `BACKEND/src/services/cita.service.js` · R-03, R-08
+- [X] T011 Crear el esqueleto de `cita.service.js` · `BACKEND/src/services/cita.service.js` · R-03, R-08
   - `alcanceDe(actor)`.
   - `obtenerPorId` (404) y `exigirAlcance` (403).
   - Al cargarse, registra el verificador `citas` en `tratamientoService.usos` (RN-13 de la spec 007) y `citas_futuras` en `pendientes.service` (HU-16 esc. 3 de la spec 002).
-- [ ] T012 **Compatibilidad con las specs ya fusionadas**: actualizar lo que asumía que no había citas. `npm test` y `npm run test:postman` deben quedar en verde · `BACKEND/tests/integration/usuarios.api.test.js`, `BACKEND/tests/integration/tratamientos.api.test.js`, `BACKEND/scripts/generar-postman.js` · R-08
+- [X] T012 **Compatibilidad con las specs ya fusionadas**: actualizar lo que asumía que no había citas. `npm test` y `npm run test:postman` deben quedar en verde · `BACKEND/tests/integration/usuarios.api.test.js`, `BACKEND/tests/integration/tratamientos.api.test.js`, `BACKEND/scripts/generar-postman.js` · R-08
   - **Spec 002**: La prueba de HU-16 y la carpeta 002 de Postman inactivan a Roberto, que ahora tiene citas futuras. Pasan a usar un especialista sin citas, y se agrega la prueba **real** de HU-16 esc. 3 (409 `CITAS_POR_REASIGNAR` con la lista de citas).
   - **Spec 007**: El verificador simulado `citas` se reemplaza por una cita real con el tratamiento 2 → 409 `TRATAMIENTO_EN_USO`.
-- [ ] T013 Crear los enrutadores `cita.routes.js` (`/citas`, con `/festivos` antes de `/:id`), `disponibilidad.routes.js`, `especialista-citas.routes.js` (`/especialistas`) y `paciente-citas.routes.js` (`/pacientes`), con `autenticar`, y registrarlos · `BACKEND/src/routes/` · contrato §4
+- [X] T013 Crear los enrutadores `cita.routes.js` (`/citas`, con `/festivos` antes de `/:id`), `disponibilidad.routes.js`, `especialista-citas.routes.js` (`/especialistas`) y `paciente-citas.routes.js` (`/pacientes`), con `autenticar`, y registrarlos · `BACKEND/src/routes/` · contrato §4
 
 **Punto de control**: Jest y Newman en verde (001, 002, 003 y 007 sin regresiones).
 

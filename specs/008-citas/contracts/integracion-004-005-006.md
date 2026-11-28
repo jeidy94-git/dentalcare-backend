@@ -64,4 +64,4 @@ Sus enrutadores **no deben** definir esas mismas rutas.
 
 ## 5. Semilla
 
-La 008 siembra `ESPECIALISTA` 1 y 2 (usuarios 3 y 4), sus `HORARIO` y una `NOVEDAD`. Si su semilla usa otros ids, avísenme para alinear las citas semilla.
+La 008 siembra `ESPECIALISTA` 1 (usuario 3, Roberto), sus 10 `HORARIO` (lunes a viernes) y una `NOVEDAD` VIGENTE. Si su semilla usa otros ids, avísenme para alinear las citas semilla.
