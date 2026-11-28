@@ -132,7 +132,7 @@
 - [X] T034 [P] Ejecutar `quickstart.md` contra el servidor real y `dentalcare_dev` · `specs/003-gestion-acceso/quickstart.md`
 - [X] T035 `npm run test:coverage` en verde; RN-06, RNF-SEG-02/03/05 con caso de éxito y de rechazo · `BACKEND/`
 - [X] T036 `/speckit.analyze`: FR-001..010 con tarea y prueba; escenarios HU-20..23; sin SQL fuera de `models/`; ni contraseñas ni tokens en respuestas, bitácora ni consola · `specs/003-gestion-acceso/`
-- [ ] T037 Abrir el PR `feature/003-gestion-acceso` → `develop` con la trazabilidad HU/RF. **Sin merge automático**: lo hace el equipo después de revisarlo (decisión del PO del 2026-11-28) · GitHub
+- [X] T037 Abrir el PR `feature/003-gestion-acceso` → `develop` con la trazabilidad HU/RF. **Sin merge automático**: lo hace el equipo después de revisarlo (decisión del PO del 2026-11-28) · GitHub
 
 ---
 
@@ -164,7 +164,7 @@ Fase 1 (T001–T002) ──> Fase 2 (T003–T016) ──> US1 ──> US3 (neces
 ## Resultado de la verificación (2026-11-28)
 
 - **Jest** (T035): 264 pruebas en verde (unitarias + integración contra MySQL 8.0.36).
-- **Cobertura**: `auth.service` 99 % de líneas; controladores, rutas y modelos de la spec al 100 % de líneas. El global de `src/` es 95 %.
+- **Cobertura**: `auth.service` 99 % de líneas; controlador, rutas y modelos de la spec al 100 % de líneas (se eliminó `auditoria.model.listarPorCorreo`, que no se usaba). El global de `src/` es 95 %.
 - **Newman** (T032): La colección tiene 116 peticiones (45 + 45 + 26) y pasa con 408 aserciones y 0 fallos.
   - La carpeta 003 cubre login, bloqueo 429 con `Retry-After`, registro, cuenta inactiva, solicitud de recuperación, enlace inválido y logout con la sesión invalidada.
   - El enlace usado y el vencido no se pueden probar en Postman, porque el token solo llega por correo. Los cubre Jest leyendo la bandeja.

@@ -34,12 +34,4 @@ async function edadesFallosRecientes(correo, ventanaMinutos, ejecutor = db) {
     return filas.map((f) => Number(f.edad_ms));
 }
 
-/** Eventos de un usuario o correo (para pruebas y futuras consultas de la bitácora). */
-async function listarPorCorreo(correo, ejecutor = db) {
-    return ejecutor.ejecutarConsulta(
-        'SELECT id_usuario, correo, accion, entidad, id_entidad, detalle, ip FROM LOG_AUDITORIA WHERE correo = ? ORDER BY id_log',
-        [correo]
-    );
-}
-
-module.exports = { registrar, edadesFallosRecientes, listarPorCorreo };
+module.exports = { registrar, edadesFallosRecientes };
