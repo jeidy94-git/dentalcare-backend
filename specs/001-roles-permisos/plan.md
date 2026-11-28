@@ -34,7 +34,7 @@ Incluye:
 
 | Principio | Verificación | Estado |
 |---|---|---|
-| **I. La spec manda** | Spec clarificada con el PO; reglas solo de la spec (RN-01..03). El riesgo de bloqueo del ADMINISTRADOR se escala al PO y no se inventa la regla. Trazabilidad HU/RF/RN/FR en las tareas y las pruebas. | ✅ |
+| **I. La spec manda** | Spec clarificada con el PO; reglas solo de la spec (RN-01..04; RN-04 aprobada por el PO). Trazabilidad HU/RF/RN/FR en las tareas y las pruebas. | ✅ |
 | **II. Monolito por capas + REST** | `routes → controllers → services → models` (models = SQL); `/api/v1/roles` en plural; `PATCH /:id/estado`; POST → 201; DELETE → 200 con `{eliminado:true}` (v1.0.1); sobre C3; paginación `page/limit/q/estado`; eliminación física solo de un rol sin usuarios y de ROL_PERMISO (tabla intermedia). | ✅ con 1 excepción (ver *Complexity Tracking*: `GET /permisos` sin paginar) |
 | **III. Seguridad** | JWT Bearer y permiso declarado por endpoint (`autorizar`); 401/403 en el sobre C3; helmet y CORS por `CORS_ORIGIN`; SQL parametrizado; validación en el servidor. | ✅ con 1 excepción (validador propio, ver *Complexity Tracking*) |
 | **IV. Integridad** | Sin ORM; snake_case; FK con CASCADE solo en la tabla intermedia; UNIQUE en `nombre_rol`, `PERMISO.nombre` y `(modulo, accion)`; `created_at`/`updated_at`; crear, editar, inactivar y reemplazar permisos se hacen en una transacción; cada RN con prueba de éxito y de rechazo. | ✅ |
@@ -106,6 +106,6 @@ BACKEND/
 
 ## Fases
 
-- **Phase 0**: [research.md](research.md). Sin incógnitas abiertas; el riesgo de bloqueo del ADMINISTRADOR queda escalado al PO.
+- **Phase 0**: [research.md](research.md). Sin incógnitas abiertas (R-01..R-10).
 - **Phase 1**: [data-model.md](data-model.md), [contracts/roles-permisos.api.md](contracts/roles-permisos.api.md), [quickstart.md](quickstart.md).
 - **Phase 2**: [tasks.md](tasks.md), generado por `/speckit.tasks`.

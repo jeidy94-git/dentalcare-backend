@@ -116,6 +116,11 @@ Resultado:
 - `POST` → 201.
 - `GET /permisos` devuelve el catálogo completo **agrupado por módulo y sin paginar**, porque HU-08 exige verlo completo y paginar rompería los grupos. Está justificado en *Complexity Tracking*.
 
-## Riesgos abiertos para el PO (no bloquean el plan)
+## R-10 · RN-04: permisos protegidos del ADMINISTRADOR (aprobada por el PO el 2026-11-27)
 
-- **Bloqueo del sistema**: Si se retiran los permisos `roles.*` del rol ADMINISTRADOR, nadie podría volver a administrar roles. La spec no lo prohíbe y no se inventa la regla. Se propone discutir una RN-04 («el rol ADMINISTRADOR conserva siempre `roles.*`») en la próxima revisión del SRS.
+- **Decisión**: El servicio rechaza con 409 `PERMISO_PROTEGIDO` cualquier operación que deje al rol base ADMINISTRADOR sin alguno de los 5 permisos `roles.*`:
+  - Retirar un permiso (`DELETE /roles/:id/permisos/:idPermiso`).
+  - Reemplazar sus permisos (`PUT /roles/:id/permisos`).
+  - Editar el rol con la lista `permisos` (`PUT /roles/:id`).
+- **Cómo se identifica**: El rol se reconoce por `es_base = 1` y `nombre_rol = 'ADMINISTRADOR'`, y los permisos por `modulo = 'roles'`. No se usan ids fijos.
+- **Justificación**: Sin esos permisos nadie podría volver a administrar roles (bloqueo del sistema).
