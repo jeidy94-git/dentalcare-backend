@@ -33,4 +33,11 @@ router.use('/disponibilidad', require('./disponibilidad.routes'));
 router.use('/especialistas', require('./especialista-citas.routes')); // la spec 004 agregará el suyo
 router.use('/pacientes', require('./paciente-citas.routes')); //         la spec 006 agregará el suyo
 
+// Spec 010 · Cobros y planes de pago. paciente-cobros va DESPUÉS de paciente-citas (/me/citas antes que /:id/citas).
+router.use('/cobros', require('./cobro.routes'));
+router.use('/planes-pago', require('./plan-pago.routes'));
+router.use('/cuotas', require('./cuota.routes'));
+router.use('/pagos', require('./pago.routes'));
+router.use('/pacientes', require('./paciente-cobros.routes'));
+
 module.exports = router;
