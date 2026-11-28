@@ -2,11 +2,44 @@
 
 **Feature Branch**: `002-gestion-usuarios`  
 **Created**: 2026-11-21  
-**Status**: Draft  
+**Status**: Clarificada (2026-11-28)  
 **Proyecto**: Sistema de Gestión del Consultorio Odontológico (Centro Odontológico (Rionegro)) · **SRS**: `SRS-Centro_Odontologico-v2.0.md` §4.2 · **Historias**: HU-11 – HU-19  
 **Input**: "Administra las cuentas del personal y de los pacientes. Las historias de la matriz para «Administrador» y «Usuario» sobre la misma acción se unifican. Actores: Administrador, Recepcionista, Especialista, Paciente."
 
 > Spec generada a partir del SRS v2.0 y de las historias de usuario del proyecto. Respeta la estructura de `spec-template.md` de spec-kit; los encabezados van en español con su equivalente en inglés. Antes de `/speckit.plan`, ejecute `/speckit.clarify` si hay marcas `[NEEDS CLARIFICATION]`.
+
+## Aclaraciones (Clarifications)
+
+### Sesión 2026-11-28 (Product Owner)
+
+- Q: ¿Dónde viven los datos personales: en USUARIO, como dice esta spec, o repartidos en PERSONAL y PACIENTE, como en la BD v2? → A: **Todo en USUARIO.**
+  - USUARIO toma las columnas de esta spec: nombre, apellido, correo, tipo y número de documento, celular, dirección y ciudad.
+  - La tabla PERSONAL de la v2 desaparece.
+  - PACIENTE (spec 006) y ESPECIALISTA (spec 004) guardarán solo sus datos propios (EPS, especialidad…) enlazados por `id_usuario`.
+- Q: HU-16 esc. 3 y HU-17 dependen de citas y cobros (specs 008 y 010), que aún no existen. ¿Qué se hace en esta spec? → A: **Punto de extensión.**
+  - La spec 002 consulta los «pendientes» de un usuario mediante una función que hoy no encuentra ninguno; las specs 008 y 010 le registran sus verificaciones.
+  - Se implementa y prueba ya la regla «usuario activo → 409».
+  - HU-16 esc. 3 queda trazado hacia la spec 008.
+- Q: ¿Qué protege las cuentas de administrador, si el Recepcionista puede editar y cambiar el estado de los usuarios? → A: **Dos reglas nuevas.**
+  - **RN-26**: Cambiar el rol de un usuario, o crear, editar, inactivar o eliminar una cuenta con rol ADMINISTRADOR, exige además el permiso `roles.editar`; sin él → 403.
+  - **RN-27**: No se puede inactivar ni eliminar al último administrador activo, ni quitarle el rol ADMINISTRADOR → 409.
+- Q: ¿Cómo se exporta el reporte a PDF (HU-19) sin una librería fuera de la constitución? → A: El backend entrega **JSON y CSV** (`formato=json|csv`). El **PDF lo genera el frontend** con su vista de impresión (`window.print`). `formato=pdf` → 422 indicando usar la impresión. No se agregan dependencias.
+- Decisiones derivadas (sin regla de negocio nueva):
+  - **Nombres y tamaños de columna**: los de esta spec.
+    - `correo` VARCHAR(40), `numero_documento` VARCHAR(13) y `celular` de 10–12 dígitos.
+    - `tipo_documento` ∈ {CC, CE, TI, PAS}.
+    - `contrasena_hash` en lugar de `password_hash`; `created_at`/`updated_at` en lugar de `fecha_creacion`.
+  - **Bloqueo optimista**: `PUT /usuarios/:id` y `PUT /usuarios/me` usan el mismo mecanismo de la spec 001. Exigen `updatedAt` y responden 409 `DATOS_DESACTUALIZADOS` si el usuario cambió; el límite de 20 minutos lo aplica el frontend (FR-007).
+  - **Permisos por actor**:
+    - Administrador: los 5 permisos `usuarios.*`.
+    - Recepcionista: `usuarios.ver`, `usuarios.editar` y `usuarios.cambiar_estado` (HU-12 a HU-16). Registrar y eliminar son solo del Administrador (HU-11, HU-17).
+    - El reporte (HU-19, actor Administrador) exige `usuarios.ver` y `usuarios.crear`.
+  - **`/usuarios/me`**: exige solo estar autenticado (FR-011, cualquier rol). Permite editar todos los datos personales excepto rol y estado.
+  - **Contraseña**: Se define al registrar (8–30 caracteres, al menos una mayúscula y un número, bcrypt costo ≥ 10). Nunca se devuelve. Cambiarla o recuperarla es de la spec 003.
+  - **Rol inactivo** (coherente con RN-03 de la spec 001):
+    - No se puede asignar un rol inactivo → 422.
+    - No se puede activar un usuario cuyo rol está inactivo → 409 `ROL_INACTIVO`.
+  - **Respuestas**: El estado se guarda como `ACTIVO`/`INACTIVO`. `DELETE` responde 200 `{ eliminado: true }` (constitución v1.0.1).
 
 ## Escenarios de usuario y pruebas (User Scenarios & Testing) *(obligatorio)*
 
@@ -89,7 +122,7 @@
 
 1. **Dado** un usuario activo, **cuando** lo desactivo y confirmo, **entonces** queda inactivo y no puede iniciar sesión ni realizar acciones.
 2. **Dado** un usuario inactivo, **cuando** lo activo y confirmo, **entonces** recupera el acceso.
-3. **Dado** un especialista con citas futuras, **cuando** intento desactivarlo, **entonces** el sistema advierte y lista las citas a reasignar.
+3. **Dado** un especialista con citas futuras, **cuando** intento desactivarlo, **entonces** el sistema advierte y lista las citas a reasignar. *(Se habilita con la spec 008-citas a través del punto de extensión de pendientes; ver Aclaraciones.)*
 
 ### Historia 7 — Eliminar un usuario (Prioridad: P3) · HU-17
 
@@ -132,8 +165,11 @@
 
 ### Casos límite (Edge Cases)
 
-- El usuario es un especialista con citas futuras: inactivarlo exige reasignar o cancelar las citas.
+- El usuario es un especialista con citas futuras: inactivarlo exige reasignar o cancelar las citas (spec 008).
 - Formulario de edición abierto más de 20 minutos: 409 y recarga.
+- Un Recepcionista intenta asignar el rol ADMINISTRADOR o editar una cuenta de administrador: 403 (RN-26).
+- Se intenta inactivar o eliminar al último administrador activo, o quitarle ese rol: 409 (RN-27).
+- Se intenta activar un usuario cuyo rol está inactivo: 409.
 
 ## Requerimientos (Requirements) *(obligatorio)*
 
@@ -150,7 +186,9 @@
 - **FR-009**: El sistema DEBE impedir el acceso y las acciones de los usuarios inactivos. *(RF-USR-09 · HU-16)*
 - **FR-010**: El sistema DEBE eliminar solo usuarios inactivos sin acciones pendientes, con confirmación y mensaje de resultado. *(RF-USR-10 · HU-17)*
 - **FR-011**: El sistema DEBE permitir a cada usuario ver y editar sus datos personales, excepto el rol, con las validaciones del registro. *(RF-USR-11 · HU-18)*
-- **FR-012**: El sistema DEBE generar el reporte de usuarios por rol y estado con totales, exportable a PDF y CSV. *(RF-USR-12 · HU-19)*
+- **FR-012**: El sistema DEBE generar el reporte de usuarios por rol y estado con totales, en JSON y CSV desde el backend; el PDF lo produce el frontend con su vista de impresión. *(RF-USR-12 · HU-19)*
+- **FR-013**: El sistema DEBE exigir el permiso `roles.editar`, además del permiso del endpoint, para cambiar el rol de un usuario o para crear, editar, inactivar o eliminar una cuenta con rol ADMINISTRADOR (403). *(RN-26 · HU-11, HU-15, HU-16, HU-17)*
+- **FR-014**: El sistema DEBE impedir inactivar o eliminar al último administrador activo, o quitarle el rol ADMINISTRADOR (409 `ULTIMO_ADMINISTRADOR`). *(RN-27 · HU-15, HU-16, HU-17)*
 
 ### Requerimientos no funcionales aplicables
 
@@ -161,7 +199,7 @@ Aplican todos los principios de `constitution.md` y los RNF transversales del SR
 
 ### Entidades clave (Key Entities)
 
-- **Usuario**: Cuenta de acceso. Atributos: id_usuario, nombre, apellido, correo, tipo_documento, numero_documento, celular, direccion, ciudad, id_rol, contrasena_hash, estado, updated_at.
+- **Usuario**: Cuenta de acceso y datos personales de cualquier rol. Atributos: id_usuario, nombre, apellido, correo, tipo_documento, numero_documento, celular, direccion, ciudad, id_rol, contrasena_hash, estado, created_at, updated_at. Reemplaza la tabla PERSONAL de la v2.
 
 ## Criterios de éxito (Success Criteria) *(obligatorio)*
 
@@ -230,6 +268,8 @@ Detalle orientativo para el plan técnico. No reemplaza las decisiones del plan,
 
 - **RN-04**: Correo, número de documento y celular son únicos; todo usuario tiene un rol.
 - **RN-05**: Solo se elimina un usuario inactivo sin acciones pendientes (citas o cobros pendientes); un usuario inactivo no puede editarse ni iniciar sesión.
+- **RN-26**: Cambiar el rol de un usuario, o crear, editar, inactivar o eliminar una cuenta con rol ADMINISTRADOR, exige además el permiso `roles.editar`.
+- **RN-27**: Siempre debe quedar al menos un administrador activo: no se puede inactivar ni eliminar al último, ni quitarle el rol ADMINISTRADOR.
 
 **Validaciones de campos por historia:**
 
