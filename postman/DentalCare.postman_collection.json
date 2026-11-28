@@ -121,6 +121,34 @@
     {
       "key": "updatedAtTratamientoViejo",
       "value": ""
+    },
+    {
+      "key": "fechaCita",
+      "value": ""
+    },
+    {
+      "key": "fechaNavidad",
+      "value": ""
+    },
+    {
+      "key": "idCita",
+      "value": ""
+    },
+    {
+      "key": "updatedAtCita",
+      "value": ""
+    },
+    {
+      "key": "updatedAtCitaViejo",
+      "value": ""
+    },
+    {
+      "key": "idCitaPaciente",
+      "value": ""
+    },
+    {
+      "key": "updatedAtCitaPaciente",
+      "value": ""
     }
   ],
   "item": [
@@ -4895,6 +4923,1577 @@
               ]
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "008 - Citas",
+      "description": "Spec 008 · HU-56..HU-70 · contratos: specs/008-citas/contracts/citas.api.md e integracion-004-005-006.md. Fechas dinámicas: {{fechaCita}} (miércoles hábil a 14 días o más) y {{fechaNavidad}}. El recordatorio (HU-70) se prueba en Jest.",
+      "item": [
+        {
+          "name": "FR-027 · Calendario de festivos",
+          "description": "FR-027 · RN-28. En Newman (FESTIVOS_MODO=local) la fuente es calculo-local; con red y FESTIVOS_MODO=api, nager.",
+          "item": [
+            {
+              "name": "200 · festivos de 2026 (incluye Navidad)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/festivos?anio=2026"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('al menos los 18 festivos de ley', () => pm.expect(d.festivos.length).to.be.at.least(18));",
+                      "pm.test('Navidad 2026-12-25', () => pm.expect(d.festivos).to.deep.include({ fecha: '2026-12-25', nombre: 'Navidad' }));",
+                      "pm.test('informa la fuente', () => pm.expect(['nager', 'cache', 'calculo-local']).to.include(d.fuente));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · un paciente también lo consulta",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/festivos"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · año fuera de 2000–2100",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/festivos?anio=1990"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 · sin token",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/citas/festivos"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('error.code = TOKEN_REQUERIDO', () => pm.expect(pm.response.json().error.code).to.eql('TOKEN_REQUERIDO'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-56 · Agendar una cita",
+          "description": "RF-CIT-01..04 · RN-14 · RN-28",
+          "item": [
+            {
+              "name": "200 · disponibilidad de Roberto (cada 15 min)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/especialistas/1/disponibilidad?fecha={{fechaCita}}&tratamiento=2"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('primer espacio 08:00–08:45', () => pm.expect(d[0]).to.eql({ fecha: pm.collectionVariables.get('fechaCita'), horaInicio: '08:00', horaFin: '08:45' }));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "201 · agendar (hora de fin propuesta)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idPaciente\": 1,\n  \"idEspecialista\": 1,\n  \"fecha\": \"{{fechaCita}}\",\n  \"horaInicio\": \"09:00\",\n  \"tratamientos\": [\n    2\n  ],\n  \"descripcion\": \"Control semestral\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('PENDIENTE de 09:00 a 09:45', () => { pm.expect(d.estado).to.eql('PENDIENTE'); pm.expect(d.horaFin).to.eql('09:45'); });",
+                      "pm.test('precio vigente y total', () => { pm.expect(d.tratamientos[0].precio).to.eql(120000); pm.expect(d.total).to.eql(120000); });",
+                      "pm.collectionVariables.set('idCita', d.idCita);",
+                      "pm.collectionVariables.set('updatedAtCita', d.updatedAt);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · se cruza con otra cita del especialista",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idPaciente\": 2,\n  \"idEspecialista\": 1,\n  \"fecha\": \"{{fechaCita}}\",\n  \"horaInicio\": \"09:30\",\n  \"tratamientos\": [\n    2\n  ],\n  \"descripcion\": \"Control semestral\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = CRUCE_ESPECIALISTA', () => pm.expect(pm.response.json().error.code).to.eql('CRUCE_ESPECIALISTA'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · fuera del horario (entre franjas)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idPaciente\": 1,\n  \"idEspecialista\": 1,\n  \"fecha\": \"{{fechaCita}}\",\n  \"horaInicio\": \"12:30\",\n  \"tratamientos\": [\n    2\n  ],\n  \"descripcion\": \"Control semestral\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = FUERA_DE_HORARIO', () => pm.expect(pm.response.json().error.code).to.eql('FUERA_DE_HORARIO'));",
+                      "pm.test('muestra las franjas del día', () => pm.expect(pm.response.json().error.details.franjas).to.have.length(2));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · en un festivo (Navidad)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idPaciente\": 1,\n  \"idEspecialista\": 1,\n  \"fecha\": \"{{fechaNavidad}}\",\n  \"horaInicio\": \"09:00\",\n  \"tratamientos\": [\n    2\n  ],\n  \"descripcion\": \"Control semestral\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = FECHA_FESTIVA', () => pm.expect(pm.response.json().error.code).to.eql('FECHA_FESTIVA'));",
+                      "pm.test('nombre del festivo', () => pm.expect(pm.response.json().error.details.fecha).to.eql('Es festivo: Navidad'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · sin tratamientos",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idPaciente\": 1,\n  \"idEspecialista\": 1,\n  \"fecha\": \"{{fechaCita}}\",\n  \"horaInicio\": \"09:00\",\n  \"tratamientos\": [],\n  \"descripcion\": \"Control semestral\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));",
+                      "pm.test('details.tratamientos', () => pm.expect(pm.response.json().error.details).to.have.property('tratamientos'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 · paciente inexistente",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idPaciente\": 999,\n  \"idEspecialista\": 1,\n  \"fecha\": \"{{fechaCita}}\",\n  \"horaInicio\": \"15:00\",\n  \"tratamientos\": [\n    2\n  ],\n  \"descripcion\": \"Control semestral\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                      "pm.test('error.code = PACIENTE_NO_EXISTE', () => pm.expect(pm.response.json().error.code).to.eql('PACIENTE_NO_EXISTE'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · un paciente no usa el registro de recepción",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idPaciente\": 1,\n  \"idEspecialista\": 1,\n  \"fecha\": \"{{fechaCita}}\",\n  \"horaInicio\": \"15:00\",\n  \"tratamientos\": [\n    2\n  ],\n  \"descripcion\": \"Control semestral\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-57 / HU-58 / HU-59 · Agenda, detalle y búsqueda",
+          "description": "RF-CIT-05..08 · RNF-SAF-01",
+          "item": [
+            {
+              "name": "200 · agenda del día",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas?fecha={{fechaCita}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const c = pm.response.json().data.find((x) => x.idCita === Number(pm.collectionVariables.get('idCita')));",
+                      "pm.test('incluye la cita con acciones de pendiente', () => pm.expect(c.acciones).to.eql(['ver', 'editar', 'cambiar_estado', 'tratamientos']));",
+                      "pm.test('recordatorio PENDIENTE', () => pm.expect(c.recordatorio).to.eql('PENDIENTE'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · buscar por documento del paciente",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas?q=1036000101&estado=pendiente&desde={{fechaCita}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('solo de Andrés', () => pm.expect(pm.response.json().data.every((c) => c.paciente.idPaciente === 1)).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · estado inválido",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas?estado=borrada"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · detalle con alertas y cobro",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCita}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('alertas, cobro y total', () => { pm.expect(d.alertas).to.be.an('array'); pm.expect(d.cobro).to.eql({ cobrada: false }); pm.expect(d.total).to.eql(120000); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 · cita inexistente",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/9999"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                      "pm.test('error.code = CITA_NO_EXISTE', () => pm.expect(pm.response.json().error.code).to.eql('CITA_NO_EXISTE'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-60 · Editar una cita",
+          "description": "RF-CIT-09, RF-CIT-10 · RN-15 (la ventana de 48 h se prueba en Jest con reloj simulado)",
+          "item": [
+            {
+              "name": "200 · mover a las 10:00 con la versión leída",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCita}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fecha\": \"{{fechaCita}}\",\n  \"horaInicio\": \"10:00\",\n  \"descripcion\": \"Control movido\",\n  \"updatedAt\": \"{{updatedAtCita}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('10:00 a 10:45', () => pm.expect([d.horaInicio, d.horaFin]).to.eql(['10:00', '10:45']));",
+                      "pm.collectionVariables.set('updatedAtCitaViejo', pm.collectionVariables.get('updatedAtCita'));",
+                      "pm.collectionVariables.set('updatedAtCita', d.updatedAt);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · formulario desactualizado",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCita}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fecha\": \"{{fechaCita}}\",\n  \"horaInicio\": \"11:00\",\n  \"updatedAt\": \"{{updatedAtCitaViejo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = DATOS_DESACTUALIZADOS', () => pm.expect(pm.response.json().error.code).to.eql('DATOS_DESACTUALIZADOS'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · mover a un festivo",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCita}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fecha\": \"{{fechaNavidad}}\",\n  \"horaInicio\": \"10:00\",\n  \"updatedAt\": \"{{updatedAtCita}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = FECHA_FESTIVA', () => pm.expect(pm.response.json().error.code).to.eql('FECHA_FESTIVA'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-63 / HU-64 / HU-65 · Tratamientos de la cita",
+          "description": "RF-CIT-15..17 · RN-12 · RN-14",
+          "item": [
+            {
+              "name": "200 · agregar Resina estética",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCita}}/tratamientos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tratamientos\": [\n    3\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('total 210.000', () => pm.expect(pm.response.json().data.total).to.eql(210000));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · ya está en la cita",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCita}}/tratamientos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tratamientos\": [\n    3\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = TRATAMIENTO_REPETIDO', () => pm.expect(pm.response.json().error.code).to.eql('TRATAMIENTO_REPETIDO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · tratamientos con precio y total",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCita}}/tratamientos"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('2 tratamientos, 210.000', () => { pm.expect(d.tratamientos).to.have.length(2); pm.expect(d.total).to.eql(210000); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · quitar la resina",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCita}}/tratamientos/3"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('data = { eliminado: true }', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · el único tratamiento no se quita",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCita}}/tratamientos/2"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = ULTIMO_TRATAMIENTO', () => pm.expect(pm.response.json().error.code).to.eql('ULTIMO_TRATAMIENTO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 · tratamiento no asignado",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCita}}/tratamientos/4"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                      "pm.test('error.code = TRATAMIENTO_NO_ASIGNADO', () => pm.expect(pm.response.json().error.code).to.eql('TRATAMIENTO_NO_ASIGNADO'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-66 / HU-67 · Mi agenda y mis citas",
+          "description": "RF-CIT-18, RF-CIT-19 · RNF-PRI-03",
+          "item": [
+            {
+              "name": "200 · el especialista ve solo su agenda",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenEspecialista}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/especialistas/me/citas?desde={{fechaCita}}&hasta={{fechaCita}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('solo citas del especialista 1', () => pm.expect(pm.response.json().data.every((c) => c.especialista.idEspecialista === 1)).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · la recepción no tiene agenda propia",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/especialistas/me/citas"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · el paciente ve solo sus citas",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/pacientes/me/citas"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('solo del paciente 1', () => pm.expect(pm.response.json().data.every((c) => c.paciente.idPaciente === 1)).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · la cita de otro paciente",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/2"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-68 / HU-69 · Solicitar, reprogramar y cancelar (paciente)",
+          "description": "RF-CIT-20..23 · RN-16 (la ventana de 24 h se prueba en Jest con reloj simulado) · RN-28",
+          "item": [
+            {
+              "name": "200 · espacios libres por tratamiento",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/disponibilidad?tratamiento=1&especialista=1&desde={{fechaCita}}&hasta={{fechaCita}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('las 10:00 están ocupadas', () => pm.expect(pm.response.json().data.map((e) => e.horaInicio)).to.not.include('10:00'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · sin tratamiento",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/disponibilidad?especialista=1"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "201 · solicitar a las 15:00",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/pacientes/me/citas",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1,\n  \"idTratamiento\": 1,\n  \"fecha\": \"{{fechaCita}}\",\n  \"horaInicio\": \"15:00\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('origen PACIENTE, 15:00 a 15:30', () => { pm.expect(d.origen).to.eql('PACIENTE'); pm.expect(d.horaFin).to.eql('15:30'); });",
+                      "pm.collectionVariables.set('idCitaPaciente', d.idCita);",
+                      "pm.collectionVariables.set('updatedAtCitaPaciente', d.updatedAt);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · espacio ocupado: ofrece alternativas",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/pacientes/me/citas",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1,\n  \"idTratamiento\": 1,\n  \"fecha\": \"{{fechaCita}}\",\n  \"horaInicio\": \"10:00\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = CRUCE_ESPECIALISTA', () => pm.expect(pm.response.json().error.code).to.eql('CRUCE_ESPECIALISTA'));",
+                      "pm.test('details.alternativas', () => pm.expect(pm.response.json().error.details.alternativas.length).to.be.above(0));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · solicitar en un festivo",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/pacientes/me/citas",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1,\n  \"idTratamiento\": 1,\n  \"fecha\": \"{{fechaNavidad}}\",\n  \"horaInicio\": \"09:00\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = FECHA_FESTIVA', () => pm.expect(pm.response.json().error.code).to.eql('FECHA_FESTIVA'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · la recepción no usa el portal",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/pacientes/me/citas",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1,\n  \"idTratamiento\": 1,\n  \"fecha\": \"{{fechaCita}}\",\n  \"horaInicio\": \"16:00\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · reprogramar a las 16:00",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/pacientes/me/citas/{{idCitaPaciente}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fecha\": \"{{fechaCita}}\",\n  \"horaInicio\": \"16:00\",\n  \"updatedAt\": \"{{updatedAtCitaPaciente}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('16:00 a 16:30', () => pm.expect(pm.response.json().data.horaFin).to.eql('16:30'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · cancelar con motivo",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/pacientes/me/citas/{{idCitaPaciente}}/cancelacion",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"motivo\": \"Tengo un viaje de trabajo\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('CANCELADA', () => pm.expect(pm.response.json().data.estado).to.eql('CANCELADA'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · ya está cancelada",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/pacientes/me/citas/{{idCitaPaciente}}/cancelacion",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"motivo\": \"Otra vez\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = CITA_NO_EDITABLE', () => pm.expect(pm.response.json().error.code).to.eql('CITA_NO_EDITABLE'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-62 / HU-61 · Estado y eliminación",
+          "description": "RF-CIT-11..14 · RN-15",
+          "item": [
+            {
+              "name": "422 · cancelar sin motivo",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenEspecialista}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCita}}/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"CANCELADA\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · el especialista la marca REALIZADA",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenEspecialista}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCita}}/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"realizada\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('REALIZADA y solo ver', () => { const d = pm.response.json().data; pm.expect(d.estado).to.eql('REALIZADA'); pm.expect(d.acciones).to.eql(['ver']); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · ya no cambia de estado",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCita}}/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"CANCELADA\",\n  \"motivo\": \"Por error\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = CITA_NO_EDITABLE', () => pm.expect(pm.response.json().error.code).to.eql('CITA_NO_EDITABLE'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · una cita pendiente no se elimina (sugiere cancelar)",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/1"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = CITA_PENDIENTE', () => pm.expect(pm.response.json().error.code).to.eql('CITA_PENDIENTE'));",
+                      "pm.test('sugerencia cancelar', () => pm.expect(pm.response.json().error.details).to.eql({ sugerencia: 'cancelar' }));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · una cita realizada no se elimina",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCita}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = CITA_NO_ELIMINABLE', () => pm.expect(pm.response.json().error.code).to.eql('CITA_NO_ELIMINABLE'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · recepcionista sin citas.eliminar",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCitaPaciente}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · eliminar la cita cancelada",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCitaPaciente}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('data = { eliminado: true }', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 · ya no existe",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/{{idCitaPaciente}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                      "pm.test('error.code = CITA_NO_EXISTE', () => pm.expect(pm.response.json().error.code).to.eql('CITA_NO_EXISTE'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "const iso = (d) => d.toISOString().slice(0, 10);",
+              "const fijos = ['01-01', '05-01', '07-20', '08-07', '12-08', '12-25'];",
+              "const hoy = new Date(Date.now() - 5 * 3600 * 1000); // hora de Bogotá",
+              "const d = new Date(hoy.getTime()); d.setUTCDate(d.getUTCDate() + 14);",
+              "while (d.getUTCDay() !== 3 || fijos.includes(iso(d).slice(5))) d.setUTCDate(d.getUTCDate() + 1);",
+              "pm.collectionVariables.set('fechaCita', iso(d));",
+              "const anio = hoy.getUTCFullYear() + (iso(hoy).slice(5) >= '12-25' ? 1 : 0);",
+              "pm.collectionVariables.set('fechaNavidad', anio + '-12-25');",
+              "})();"
+            ]
+          }
         }
       ]
     }

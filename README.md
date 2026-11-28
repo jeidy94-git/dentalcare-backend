@@ -70,10 +70,11 @@ Verificación: `GET http://localhost:3000/api/v1/health`.
 | `npm run test:unit` | Solo unitarias (no necesitan MySQL) |
 | `npm run test:integration` | Solo integración (necesitan MySQL) |
 | `npm run test:coverage` | Todas las pruebas con reporte de cobertura |
+| `npm run recordatorios` | Una pasada de recordatorios de citas (spec 008 · HU-70), para el programador de tareas |
 
 ## Pruebas de API con Postman y Newman (C8)
 
-En [`postman/`](postman/) están la colección `DentalCare.postman_collection.json` y el entorno `DentalCare.postman_environment.json`. Cada spec tiene su carpeta (`001 - Roles y Permisos`, `002 - Gestión de Usuarios`, `003 - Gestión de Acceso`, `007 - Tratamientos`) con los casos de éxito y de error (400, 401, 403, 404, 409 y 422). Todas las respuestas se validan contra el contrato C3.
+En [`postman/`](postman/) están la colección `DentalCare.postman_collection.json` y el entorno `DentalCare.postman_environment.json`. Cada spec tiene su carpeta (`001 - Roles y Permisos`, `002 - Gestión de Usuarios`, `003 - Gestión de Acceso`, `007 - Tratamientos`, `008 - Citas`) con los casos de éxito y de error (400, 401, 403, 404, 409 y 422). Todas las respuestas se validan contra el contrato C3.
 
 La colección **se genera** con `npm run postman:generar` desde `BACKEND/scripts/generar-postman.js`: cada spec agrega allí su carpeta y no se edita el JSON a mano.
 
@@ -86,6 +87,8 @@ npm run test:postman     # recrea dentalcare_test, levanta la API y corre la col
 1. Importe los dos archivos.
 2. En el entorno, ponga en `jwtSecret` el valor de `JWT_SECRET` de `BACKEND/.env`. **No suba ese valor a Git.** La colección firma los tokens sola en cada petición.
 3. Ejecute `npm run db:cargar` antes de correrla: las carpetas dependen de la semilla y van en orden.
+
+La carpeta `008 - Citas` calcula sus fechas sola: `{{fechaCita}}` es un miércoles hábil a 14 días o más y `{{fechaNavidad}}` es la próxima Navidad. Newman usa `FESTIVOS_MODO=local` para no depender de la red.
 
 ## Autenticación
 
@@ -196,6 +199,49 @@ Contrato completo en [`specs/007-tratamientos/contracts/tratamientos.api.md`](sp
 **Para las specs 008 (citas) y 010 (cobros):**
 - Antes de crear una cita o un cobro, llamar a `tratamientoService.exigirActivo(idTratamiento)`, que rechaza los inactivos con 409 `TRATAMIENTO_INACTIVO`.
 - Registrar el uso con `tratamientoService.usos.registrar('citas' | 'cobros', fn)` para que HU-53 lo detecte.
+
+### Spec 008: Citas
+
+Contrato completo en [`specs/008-citas/contracts/citas.api.md`](specs/008-citas/contracts/citas.api.md).
+
+Además del permiso, cada consulta aplica el **alcance por identidad** (RNF-PRI-03):
+- Un paciente solo ve sus citas y un especialista solo su agenda.
+- Crear, editar, gestionar tratamientos y eliminar son operaciones de la recepción y la administración.
+
+| Método | Ruta | Acceso | HU |
+|---|---|---|---|
+| GET | `/api/v1/citas/festivos?anio` | autenticado | FR-027 |
+| GET | `/api/v1/citas?desde&hasta&fecha&especialista&paciente&estado&q&page&limit` | `citas.ver` | HU-57, HU-59 |
+| GET | `/api/v1/citas/:id` (con `alertas` y `cobro`) | `citas.ver` | HU-58 |
+| POST | `/api/v1/citas` | `citas.crear` (personal) | HU-56 |
+| PUT | `/api/v1/citas/:id` (requiere `updatedAt`) | `citas.editar` | HU-60 |
+| PATCH | `/api/v1/citas/:id/estado` | `citas.cambiar_estado` (el especialista, solo las suyas) | HU-62 |
+| DELETE | `/api/v1/citas/:id` | `citas.eliminar` | HU-61 |
+| GET · POST | `/api/v1/citas/:id/tratamientos` | `citas.ver` · `citas.editar` | HU-65, HU-63 |
+| DELETE | `/api/v1/citas/:id/tratamientos/:idTratamiento` | `citas.editar` | HU-64 |
+| GET | `/api/v1/especialistas/:id/disponibilidad?fecha&duracion|tratamiento` | `citas.ver` | HU-56 |
+| GET | `/api/v1/especialistas/me/citas` | especialista | HU-66 |
+| GET | `/api/v1/disponibilidad?tratamiento&especialista&desde&hasta` (máx. 31 días) | autenticado | HU-68 |
+| GET · POST | `/api/v1/pacientes/me/citas` | paciente | HU-67, HU-68 |
+| PUT | `/api/v1/pacientes/me/citas/:id` (requiere `updatedAt`) | paciente | HU-69 |
+| PATCH | `/api/v1/pacientes/me/citas/:id/cancelacion` | paciente | HU-69 |
+
+**Reglas:**
+- **Cruces (RN-14)**: Ni el especialista ni el paciente pueden tener dos citas pendientes que se crucen → 409 `CRUCE_ESPECIALISTA` o `CRUCE_PACIENTE`. Se verifica dentro de una transacción con `SELECT … FOR UPDATE`, así que dos solicitudes simultáneas no toman el mismo espacio. En el portal, el 409 trae `details.alternativas`.
+- **Horario**: La cita debe caber en una franja del especialista ese día (o en su novedad vigente) → si no, 409 `FUERA_DE_HORARIO` con `details.franjas`. Sin `horaFin`, se propone el inicio más la suma de las duraciones de los tratamientos.
+- **Ventanas**: La recepción no edita una cita a menos de 48 horas (409 `CITA_PROXIMA`, que sugiere cancelarla, RN-15). El paciente no reprograma ni cancela a menos de 24 horas (409 `FUERA_DE_PLAZO`, RN-16).
+- **Estados**: Solo se editan las citas `PENDIENTE`. Las `REALIZADA` o `CANCELADA` solo permiten `ver` (campo `acciones`). Para cancelar hay que dar un motivo. Solo se elimina una cita cancelada y sin cobro.
+
+**Festivos (RN-28, FR-026, FR-027):**
+- Ninguna cita se agenda ni se mueve a un festivo de Colombia → 422 `FECHA_FESTIVA`, con `details.fecha = "Es festivo: Navidad"`.
+- La fuente es [Nager.Date](https://date.nager.at) (`fetch` nativo, sin API key, con caché de 24 h por año). Si no responde, se usa un cálculo local de los 18 festivos de ley (Ley Emiliani y Pascua), que no se guarda en caché.
+- `FESTIVOS_MODO=local` no usa la red (pruebas). `FESTIVOS_EXCLUIR` y `FESTIVOS_INCLUIR` ajustan fechas puntuales: por ejemplo, Nager.Date incluye el 2026-07-13 (Virgen de Chiquinquirá), que el PO debe confirmar.
+
+**Recordatorios (HU-70):** Se envía un correo 24 horas antes de cada cita pendiente (ventana de 23 a 25 h). Si falla, se reintenta hasta 3 veces y la cita queda con `recordatorio: 'FALLIDO'` para que la recepción llame. Hay dos formas de activarlos:
+- `npm run recordatorios`: una pasada, para el programador de tareas del sistema operativo.
+- `RECORDATORIOS_ACTIVOS=true`: el servidor los envía cada hora. No active ambas.
+
+**Para las compañeras de las specs 004, 005, 006 y 009:** La 008 lee especialistas, horarios, novedades, pacientes, alertas y cobros solo por **puertos** (`BACKEND/src/integraciones/`). Cada puerto trae una implementación por defecto que su spec reemplaza con `configurar(nombre, implementacion)`. También ofrece `citaService.pendientesFuturasDeEspecialista` y `citaService.dePaciente`. Las tablas mínimas que crea, las rutas compartidas en `/especialistas` y `/pacientes` y la semilla están en [`specs/008-citas/contracts/integracion-004-005-006.md`](specs/008-citas/contracts/integracion-004-005-006.md). **Léalo antes de fusionar.**
 
 ## Contrato de respuesta (C3)
 

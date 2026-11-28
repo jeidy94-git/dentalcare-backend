@@ -256,11 +256,18 @@
 ## Fase 5: Cierre y verificación
 
 - [X] T048 Eliminar `legacy/services/cita.js` y `legacy/models/Cita.js` y actualizar `legacy/README.md`. **No tocar** los archivos v2 de las specs 004, 005 y 006 · `BACKEND/legacy/` · R-13
-- [ ] T049 Agregar a Postman la carpeta «008 - Citas», con éxito y errores 401/403/404/409/422 por historia, el calendario de festivos y el festivo rechazado. Usar fechas dinámicas (script que busca el próximo lunes hábil) y correr `npm run test:postman` sin fallos · `BACKEND/scripts/generar-postman.js`, `postman/` · C8
-- [ ] T050 [P] Actualizar el README: endpoints de citas y portales, festivos (Nager.Date, respaldo y ajustes), recordatorios y enlace al contrato de integración para las compañeras · `README.md`
-- [ ] T051 [P] Ejecutar `quickstart.md` contra el servidor real y `dentalcare_dev`, incluido `GET /citas/festivos` en modo `api` contra Nager.Date (con red) · `specs/008-citas/quickstart.md`
-- [ ] T052 `npm run test:coverage` en verde; RN-14, RN-15, RN-16 y RN-28 con caso de éxito y de rechazo · `BACKEND/`
-- [ ] T053 `/speckit.analyze` · `specs/008-citas/`
+- [X] T049 Agregar a Postman la carpeta «008 - Citas», con éxito y errores 401/403/404/409/422 por historia, el calendario de festivos y el festivo rechazado. Usar fechas dinámicas (script que busca el próximo lunes hábil) y correr `npm run test:postman` sin fallos · `BACKEND/scripts/generar-postman.js`, `postman/` · C8
+- [X] T050 [P] Actualizar el README: endpoints de citas y portales, festivos (Nager.Date, respaldo y ajustes), recordatorios y enlace al contrato de integración para las compañeras · `README.md`
+- [X] T051 [P] Ejecutar `quickstart.md` contra el servidor real y `dentalcare_dev`, incluido `GET /citas/festivos` en modo `api` contra Nager.Date (con red) · `specs/008-citas/quickstart.md`
+- [X] T052 `npm run test:coverage` en verde; RN-14, RN-15, RN-16 y RN-28 con caso de éxito y de rechazo · `BACKEND/`
+- [X] T053 `/speckit.analyze` · `specs/008-citas/`
+  - **Resultado del análisis (2026-11-28)**:
+    - Los 27 FR tienen al menos una prueba, y los 44 escenarios de HU-56 a HU-70 tienen una prueba con su ID (`HU-xx esc.N`).
+    - RN-14, RN-15, RN-16 y RN-28 se prueban con caso de éxito y de rechazo.
+    - `cita.model` une PACIENTE y ESPECIALISTA solo por las columnas del contrato de integración.
+    - Se agregaron las funciones del contrato §3 (`pendientesFuturasDeEspecialista`, `dePaciente`), que faltaban, y una prueba de integración de los recordatorios contra MySQL.
+    - Queda para la 009 la regla v2 `CITA_CON_CONSULTA` (anotada en el contrato y en `legacy/README.md`).
+    - Sin otras inconsistencias.
   - FR-001..027 con tarea y prueba; escenarios HU-56..70.
   - Sin SQL fuera de `models/`.
   - Ninguna consulta a ESPECIALISTA, HORARIO, NOVEDAD ni PACIENTE fuera de `integracion.model` (solo los puertos).

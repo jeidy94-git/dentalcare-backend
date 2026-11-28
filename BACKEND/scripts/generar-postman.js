@@ -622,6 +622,215 @@ const t_hu53 = carpeta('HU-53 · Eliminar un tratamiento', [
     peticion('404 · ya no existe', 'DELETE', '/tratamientos/{{idTratamiento}}', { status: 404, code: 'TRATAMIENTO_NO_EXISTE' }),
 ], 'RF-TRT-05 · RN-13. El 409 TRATAMIENTO_EN_USO necesita citas o cobros (specs 008/010); por ahora se prueba en Jest con un verificador simulado.');
 
+// ------------------------------------------------------------------ 008 - Citas
+// Fechas dinámicas (pre-request de la carpeta): {{fechaCita}} = miércoles hábil a 14 días o más
+// (un miércoles solo es festivo en fecha fija: la Ley Emiliani mueve los demás al lunes) y {{fechaNavidad}}.
+const fechasCitas = [
+    '(() => {',
+    "const iso = (d) => d.toISOString().slice(0, 10);",
+    "const fijos = ['01-01', '05-01', '07-20', '08-07', '12-08', '12-25'];",
+    'const hoy = new Date(Date.now() - 5 * 3600 * 1000); // hora de Bogotá',
+    'const d = new Date(hoy.getTime()); d.setUTCDate(d.getUTCDate() + 14);',
+    'while (d.getUTCDay() !== 3 || fijos.includes(iso(d).slice(5))) d.setUTCDate(d.getUTCDate() + 1);',
+    "pm.collectionVariables.set('fechaCita', iso(d));",
+    "const anio = hoy.getUTCFullYear() + (iso(hoy).slice(5) >= '12-25' ? 1 : 0);",
+    "pm.collectionVariables.set('fechaNavidad', anio + '-12-25');",
+    '})();',
+];
+const NUEVA_CITA = (extra = {}) => ({ idPaciente: 1, idEspecialista: 1, fecha: '{{fechaCita}}', horaInicio: '09:00', tratamientos: [2], descripcion: 'Control semestral', ...extra });
+const soloDeEspecialista = "pm.test('solo citas del especialista 1', () => pm.expect(pm.response.json().data.every((c) => c.especialista.idEspecialista === 1)).to.eql(true));";
+
+const c_festivos = carpeta('FR-027 · Calendario de festivos', [
+    peticion('200 · festivos de 2026 (incluye Navidad)', 'GET', '/citas/festivos?anio=2026', {
+        auth: 'recepcion', status: 200,
+        tests: [
+            datos,
+            "pm.test('al menos los 18 festivos de ley', () => pm.expect(d.festivos.length).to.be.at.least(18));",
+            "pm.test('Navidad 2026-12-25', () => pm.expect(d.festivos).to.deep.include({ fecha: '2026-12-25', nombre: 'Navidad' }));",
+            "pm.test('informa la fuente', () => pm.expect(['nager', 'cache', 'calculo-local']).to.include(d.fuente));",
+        ],
+    }),
+    peticion('200 · un paciente también lo consulta', 'GET', '/citas/festivos', { auth: 'paciente', status: 200 }),
+    peticion('422 · año fuera de 2000–2100', 'GET', '/citas/festivos?anio=1990', { status: 422, code: 'VALIDACION' }),
+    peticion('401 · sin token', 'GET', '/citas/festivos', { auth: null, status: 401, code: 'TOKEN_REQUERIDO' }),
+], 'FR-027 · RN-28. En Newman (FESTIVOS_MODO=local) la fuente es calculo-local; con red y FESTIVOS_MODO=api, nager.');
+
+const c_hu56 = carpeta('HU-56 · Agendar una cita', [
+    peticion('200 · disponibilidad de Roberto (cada 15 min)', 'GET', '/especialistas/1/disponibilidad?fecha={{fechaCita}}&tratamiento=2', {
+        auth: 'recepcion', status: 200,
+        tests: [datos, "pm.test('primer espacio 08:00–08:45', () => pm.expect(d[0]).to.eql({ fecha: pm.collectionVariables.get('fechaCita'), horaInicio: '08:00', horaFin: '08:45' }));"],
+    }),
+    peticion('201 · agendar (hora de fin propuesta)', 'POST', '/citas', {
+        auth: 'recepcion', body: NUEVA_CITA(), status: 201,
+        tests: [
+            datos,
+            "pm.test('PENDIENTE de 09:00 a 09:45', () => { pm.expect(d.estado).to.eql('PENDIENTE'); pm.expect(d.horaFin).to.eql('09:45'); });",
+            "pm.test('precio vigente y total', () => { pm.expect(d.tratamientos[0].precio).to.eql(120000); pm.expect(d.total).to.eql(120000); });",
+            "pm.collectionVariables.set('idCita', d.idCita);",
+            "pm.collectionVariables.set('updatedAtCita', d.updatedAt);",
+        ],
+    }),
+    peticion('409 · se cruza con otra cita del especialista', 'POST', '/citas', {
+        auth: 'recepcion', body: NUEVA_CITA({ idPaciente: 2, horaInicio: '09:30' }), status: 409, code: 'CRUCE_ESPECIALISTA',
+    }),
+    peticion('409 · fuera del horario (entre franjas)', 'POST', '/citas', {
+        auth: 'recepcion', body: NUEVA_CITA({ horaInicio: '12:30' }), status: 409, code: 'FUERA_DE_HORARIO',
+        tests: ["pm.test('muestra las franjas del día', () => pm.expect(pm.response.json().error.details.franjas).to.have.length(2));"],
+    }),
+    peticion('422 · en un festivo (Navidad)', 'POST', '/citas', {
+        auth: 'recepcion', body: NUEVA_CITA({ fecha: '{{fechaNavidad}}' }), status: 422, code: 'FECHA_FESTIVA',
+        tests: ["pm.test('nombre del festivo', () => pm.expect(pm.response.json().error.details.fecha).to.eql('Es festivo: Navidad'));"],
+    }),
+    peticion('422 · sin tratamientos', 'POST', '/citas', {
+        auth: 'recepcion', body: NUEVA_CITA({ tratamientos: [] }), status: 422, code: 'VALIDACION',
+        tests: ["pm.test('details.tratamientos', () => pm.expect(pm.response.json().error.details).to.have.property('tratamientos'));"],
+    }),
+    peticion('404 · paciente inexistente', 'POST', '/citas', {
+        auth: 'recepcion', body: NUEVA_CITA({ idPaciente: 999, horaInicio: '15:00' }), status: 404, code: 'PACIENTE_NO_EXISTE',
+    }),
+    peticion('403 · un paciente no usa el registro de recepción', 'POST', '/citas', {
+        auth: 'paciente', body: NUEVA_CITA({ horaInicio: '15:00' }), status: 403, code: 'SIN_PERMISO',
+    }),
+], 'RF-CIT-01..04 · RN-14 · RN-28');
+
+const c_hu57a59 = carpeta('HU-57 / HU-58 / HU-59 · Agenda, detalle y búsqueda', [
+    peticion('200 · agenda del día', 'GET', '/citas?fecha={{fechaCita}}', {
+        auth: 'recepcion', status: 200,
+        tests: [
+            "const c = pm.response.json().data.find((x) => x.idCita === Number(pm.collectionVariables.get('idCita')));",
+            "pm.test('incluye la cita con acciones de pendiente', () => pm.expect(c.acciones).to.eql(['ver', 'editar', 'cambiar_estado', 'tratamientos']));",
+            "pm.test('recordatorio PENDIENTE', () => pm.expect(c.recordatorio).to.eql('PENDIENTE'));",
+        ],
+    }),
+    peticion('200 · buscar por documento del paciente', 'GET', '/citas?q=1036000101&estado=pendiente&desde={{fechaCita}}', {
+        auth: 'recepcion', status: 200,
+        tests: ["pm.test('solo de Andrés', () => pm.expect(pm.response.json().data.every((c) => c.paciente.idPaciente === 1)).to.eql(true));"],
+    }),
+    peticion('422 · estado inválido', 'GET', '/citas?estado=borrada', { auth: 'recepcion', status: 422, code: 'VALIDACION' }),
+    peticion('200 · detalle con alertas y cobro', 'GET', '/citas/{{idCita}}', {
+        auth: 'recepcion', status: 200,
+        tests: [datos, "pm.test('alertas, cobro y total', () => { pm.expect(d.alertas).to.be.an('array'); pm.expect(d.cobro).to.eql({ cobrada: false }); pm.expect(d.total).to.eql(120000); });"],
+    }),
+    peticion('404 · cita inexistente', 'GET', '/citas/9999', { auth: 'recepcion', status: 404, code: 'CITA_NO_EXISTE' }),
+], 'RF-CIT-05..08 · RNF-SAF-01');
+
+const c_hu60 = carpeta('HU-60 · Editar una cita', [
+    peticion('200 · mover a las 10:00 con la versión leída', 'PUT', '/citas/{{idCita}}', {
+        auth: 'recepcion', body: { fecha: '{{fechaCita}}', horaInicio: '10:00', descripcion: 'Control movido', updatedAt: '{{updatedAtCita}}' }, status: 200,
+        tests: [
+            datos,
+            "pm.test('10:00 a 10:45', () => pm.expect([d.horaInicio, d.horaFin]).to.eql(['10:00', '10:45']));",
+            "pm.collectionVariables.set('updatedAtCitaViejo', pm.collectionVariables.get('updatedAtCita'));",
+            "pm.collectionVariables.set('updatedAtCita', d.updatedAt);",
+        ],
+    }),
+    peticion('409 · formulario desactualizado', 'PUT', '/citas/{{idCita}}', {
+        auth: 'recepcion', body: { fecha: '{{fechaCita}}', horaInicio: '11:00', updatedAt: '{{updatedAtCitaViejo}}' }, status: 409, code: 'DATOS_DESACTUALIZADOS',
+    }),
+    peticion('422 · mover a un festivo', 'PUT', '/citas/{{idCita}}', {
+        auth: 'recepcion', body: { fecha: '{{fechaNavidad}}', horaInicio: '10:00', updatedAt: '{{updatedAtCita}}' }, status: 422, code: 'FECHA_FESTIVA',
+    }),
+], 'RF-CIT-09, RF-CIT-10 · RN-15 (la ventana de 48 h se prueba en Jest con reloj simulado)');
+
+const c_hu63a65 = carpeta('HU-63 / HU-64 / HU-65 · Tratamientos de la cita', [
+    peticion('200 · agregar Resina estética', 'POST', '/citas/{{idCita}}/tratamientos', {
+        auth: 'recepcion', body: { tratamientos: [3] }, status: 200,
+        tests: ["pm.test('total 210.000', () => pm.expect(pm.response.json().data.total).to.eql(210000));"],
+    }),
+    peticion('409 · ya está en la cita', 'POST', '/citas/{{idCita}}/tratamientos', {
+        auth: 'recepcion', body: { tratamientos: [3] }, status: 409, code: 'TRATAMIENTO_REPETIDO',
+    }),
+    peticion('200 · tratamientos con precio y total', 'GET', '/citas/{{idCita}}/tratamientos', {
+        auth: 'recepcion', status: 200,
+        tests: [datos, "pm.test('2 tratamientos, 210.000', () => { pm.expect(d.tratamientos).to.have.length(2); pm.expect(d.total).to.eql(210000); });"],
+    }),
+    peticion('200 · quitar la resina', 'DELETE', '/citas/{{idCita}}/tratamientos/3', {
+        auth: 'recepcion', status: 200,
+        tests: ["pm.test('data = { eliminado: true }', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));"],
+    }),
+    peticion('409 · el único tratamiento no se quita', 'DELETE', '/citas/{{idCita}}/tratamientos/2', { auth: 'recepcion', status: 409, code: 'ULTIMO_TRATAMIENTO' }),
+    peticion('404 · tratamiento no asignado', 'DELETE', '/citas/{{idCita}}/tratamientos/4', { auth: 'recepcion', status: 404, code: 'TRATAMIENTO_NO_ASIGNADO' }),
+], 'RF-CIT-15..17 · RN-12 · RN-14');
+
+const c_portales = carpeta('HU-66 / HU-67 · Mi agenda y mis citas', [
+    peticion('200 · el especialista ve solo su agenda', 'GET', '/especialistas/me/citas?desde={{fechaCita}}&hasta={{fechaCita}}', {
+        auth: 'especialista', status: 200, tests: [soloDeEspecialista],
+    }),
+    peticion('403 · la recepción no tiene agenda propia', 'GET', '/especialistas/me/citas', { auth: 'recepcion', status: 403, code: 'SIN_PERMISO' }),
+    peticion('200 · el paciente ve solo sus citas', 'GET', '/pacientes/me/citas', {
+        auth: 'paciente', status: 200,
+        tests: ["pm.test('solo del paciente 1', () => pm.expect(pm.response.json().data.every((c) => c.paciente.idPaciente === 1)).to.eql(true));"],
+    }),
+    peticion('403 · la cita de otro paciente', 'GET', '/citas/2', { auth: 'paciente', status: 403, code: 'SIN_PERMISO' }),
+], 'RF-CIT-18, RF-CIT-19 · RNF-PRI-03');
+
+const c_hu68y69 = carpeta('HU-68 / HU-69 · Solicitar, reprogramar y cancelar (paciente)', [
+    peticion('200 · espacios libres por tratamiento', 'GET', '/disponibilidad?tratamiento=1&especialista=1&desde={{fechaCita}}&hasta={{fechaCita}}', {
+        auth: 'paciente', status: 200,
+        tests: ["pm.test('las 10:00 están ocupadas', () => pm.expect(pm.response.json().data.map((e) => e.horaInicio)).to.not.include('10:00'));"],
+    }),
+    peticion('422 · sin tratamiento', 'GET', '/disponibilidad?especialista=1', { auth: 'paciente', status: 422, code: 'VALIDACION' }),
+    peticion('201 · solicitar a las 15:00', 'POST', '/pacientes/me/citas', {
+        auth: 'paciente', body: { idEspecialista: 1, idTratamiento: 1, fecha: '{{fechaCita}}', horaInicio: '15:00' }, status: 201,
+        tests: [
+            datos,
+            "pm.test('origen PACIENTE, 15:00 a 15:30', () => { pm.expect(d.origen).to.eql('PACIENTE'); pm.expect(d.horaFin).to.eql('15:30'); });",
+            "pm.collectionVariables.set('idCitaPaciente', d.idCita);",
+            "pm.collectionVariables.set('updatedAtCitaPaciente', d.updatedAt);",
+        ],
+    }),
+    peticion('409 · espacio ocupado: ofrece alternativas', 'POST', '/pacientes/me/citas', {
+        auth: 'paciente', body: { idEspecialista: 1, idTratamiento: 1, fecha: '{{fechaCita}}', horaInicio: '10:00' }, status: 409, code: 'CRUCE_ESPECIALISTA',
+        tests: ["pm.test('details.alternativas', () => pm.expect(pm.response.json().error.details.alternativas.length).to.be.above(0));"],
+    }),
+    peticion('422 · solicitar en un festivo', 'POST', '/pacientes/me/citas', {
+        auth: 'paciente', body: { idEspecialista: 1, idTratamiento: 1, fecha: '{{fechaNavidad}}', horaInicio: '09:00' }, status: 422, code: 'FECHA_FESTIVA',
+    }),
+    peticion('403 · la recepción no usa el portal', 'POST', '/pacientes/me/citas', {
+        auth: 'recepcion', body: { idEspecialista: 1, idTratamiento: 1, fecha: '{{fechaCita}}', horaInicio: '16:00' }, status: 403, code: 'SIN_PERMISO',
+    }),
+    peticion('200 · reprogramar a las 16:00', 'PUT', '/pacientes/me/citas/{{idCitaPaciente}}', {
+        auth: 'paciente', body: { fecha: '{{fechaCita}}', horaInicio: '16:00', updatedAt: '{{updatedAtCitaPaciente}}' }, status: 200,
+        tests: ["pm.test('16:00 a 16:30', () => pm.expect(pm.response.json().data.horaFin).to.eql('16:30'));"],
+    }),
+    peticion('200 · cancelar con motivo', 'PATCH', '/pacientes/me/citas/{{idCitaPaciente}}/cancelacion', {
+        auth: 'paciente', body: { motivo: 'Tengo un viaje de trabajo' }, status: 200,
+        tests: ["pm.test('CANCELADA', () => pm.expect(pm.response.json().data.estado).to.eql('CANCELADA'));"],
+    }),
+    peticion('409 · ya está cancelada', 'PATCH', '/pacientes/me/citas/{{idCitaPaciente}}/cancelacion', {
+        auth: 'paciente', body: { motivo: 'Otra vez' }, status: 409, code: 'CITA_NO_EDITABLE',
+    }),
+], 'RF-CIT-20..23 · RN-16 (la ventana de 24 h se prueba en Jest con reloj simulado) · RN-28');
+
+const c_hu62y61 = carpeta('HU-62 / HU-61 · Estado y eliminación', [
+    peticion('422 · cancelar sin motivo', 'PATCH', '/citas/{{idCita}}/estado', { auth: 'especialista', body: { estado: 'CANCELADA' }, status: 422, code: 'VALIDACION' }),
+    peticion('200 · el especialista la marca REALIZADA', 'PATCH', '/citas/{{idCita}}/estado', {
+        auth: 'especialista', body: { estado: 'realizada' }, status: 200,
+        tests: ["pm.test('REALIZADA y solo ver', () => { const d = pm.response.json().data; pm.expect(d.estado).to.eql('REALIZADA'); pm.expect(d.acciones).to.eql(['ver']); });"],
+    }),
+    peticion('409 · ya no cambia de estado', 'PATCH', '/citas/{{idCita}}/estado', {
+        auth: 'recepcion', body: { estado: 'CANCELADA', motivo: 'Por error' }, status: 409, code: 'CITA_NO_EDITABLE',
+    }),
+    peticion('409 · una cita pendiente no se elimina (sugiere cancelar)', 'DELETE', '/citas/1', {
+        status: 409, code: 'CITA_PENDIENTE',
+        tests: ["pm.test('sugerencia cancelar', () => pm.expect(pm.response.json().error.details).to.eql({ sugerencia: 'cancelar' }));"],
+    }),
+    peticion('409 · una cita realizada no se elimina', 'DELETE', '/citas/{{idCita}}', { status: 409, code: 'CITA_NO_ELIMINABLE' }),
+    peticion('403 · recepcionista sin citas.eliminar', 'DELETE', '/citas/{{idCitaPaciente}}', { auth: 'recepcion', status: 403, code: 'SIN_PERMISO' }),
+    peticion('200 · eliminar la cita cancelada', 'DELETE', '/citas/{{idCitaPaciente}}', {
+        status: 200,
+        tests: ["pm.test('data = { eliminado: true }', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));"],
+    }),
+    peticion('404 · ya no existe', 'GET', '/citas/{{idCitaPaciente}}', { status: 404, code: 'CITA_NO_EXISTE' }),
+], 'RF-CIT-11..14 · RN-15');
+
+const carpetaCitas = {
+    ...carpeta('008 - Citas', [c_festivos, c_hu56, c_hu57a59, c_hu60, c_hu63a65, c_portales, c_hu68y69, c_hu62y61],
+        'Spec 008 · HU-56..HU-70 · contratos: specs/008-citas/contracts/citas.api.md e integracion-004-005-006.md. ' +
+        'Fechas dinámicas: {{fechaCita}} (miércoles hábil a 14 días o más) y {{fechaNavidad}}. El recordatorio (HU-70) se prueba en Jest.'),
+    event: [{ listen: 'prerequest', script: { type: 'text/javascript', exec: fechasCitas } }],
+};
+
 // ------------------------------------------------------------------ scripts de colección
 const firmarJwt = [
     '// Firma JWT HS256 con jwtSecret (el mismo JWT_SECRET de BACKEND/.env). Nunca guarde tokens ni el secreto en el repositorio.',
@@ -685,6 +894,13 @@ const coleccion = {
         { key: 'idTratamiento', value: '' },
         { key: 'updatedAtTratamiento', value: '' },
         { key: 'updatedAtTratamientoViejo', value: '' },
+        { key: 'fechaCita', value: '' },
+        { key: 'fechaNavidad', value: '' },
+        { key: 'idCita', value: '' },
+        { key: 'updatedAtCita', value: '' },
+        { key: 'updatedAtCitaViejo', value: '' },
+        { key: 'idCitaPaciente', value: '' },
+        { key: 'updatedAtCitaPaciente', value: '' },
     ],
     item: [
         carpeta('001 - Roles y Permisos', [seguridad, hu08catalogo, hu01, hu03y05, hu04, hu02, hu08y10, hu09, hu06, hu07],
@@ -695,6 +911,7 @@ const coleccion = {
             'Spec 003 · HU-20..HU-23 · contrato: specs/003-gestion-acceso/contracts/acceso.api.md'),
         carpeta('007 - Tratamientos', [t_seguridad, t_hu50, t_hu54y55, t_hu51, t_hu52, t_hu53],
             'Spec 007 · HU-50..HU-55 · contrato: specs/007-tratamientos/contracts/tratamientos.api.md'),
+        carpetaCitas,
     ],
 };
 
