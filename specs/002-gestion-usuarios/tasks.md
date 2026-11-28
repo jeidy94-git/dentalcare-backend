@@ -16,8 +16,8 @@
 
 ## Fase 1: Preparación
 
-- [ ] T001 Mover el código v2 que no se ha reescrito a `BACKEND/legacy/{services,models}` y crear `legacy/README.md` con la spec que reescribe cada archivo. Eliminar `services/usuario.js`, `services/personal.js`, `models/Usuario.js` y `models/Personal.js`. Comprobar que `src/` no tiene `require` rotos y que las 123 pruebas siguen pasando · `BACKEND/legacy/` · research R-12
-- [ ] T002 [P] Llevar el generador de la colección Postman al repositorio (`BACKEND/scripts/generar-postman.js`) y agregar el script `npm run postman:generar`, para que la colección sea reproducible y cada spec agregue su carpeta · `BACKEND/scripts/generar-postman.js`, `BACKEND/package.json` · C8
+- [X] T001 Mover el código v2 que no se ha reescrito a `BACKEND/legacy/{services,models}` y crear `legacy/README.md` con la spec que reescribe cada archivo. Eliminar `services/usuario.js`, `services/personal.js`, `models/Usuario.js` y `models/Personal.js`. Comprobar que `src/` no tiene `require` rotos y que las 123 pruebas siguen pasando · `BACKEND/legacy/` · research R-12
+- [X] T002 [P] Llevar el generador de la colección Postman al repositorio (`BACKEND/scripts/generar-postman.js`) y agregar el script `npm run postman:generar`, para que la colección sea reproducible y cada spec agregue su carpeta · `BACKEND/scripts/generar-postman.js`, `BACKEND/package.json` · C8
 
 ## Fase 2: Base (bloquea todas las historias)
 
