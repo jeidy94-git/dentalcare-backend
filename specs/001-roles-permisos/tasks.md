@@ -20,10 +20,10 @@
 
 ## Fase 1: Preparación (infraestructura de pruebas)
 
-- [ ] T001 Dividir Jest en los proyectos `unit` e `integration` y agregar los scripts `test:unit` y `test:integration` · `BACKEND/package.json`
-- [ ] T002 [P] Helper que crea `dentalcare_test` si no existe y la recarga con `schema.sql` + `seed.sql` (conexión `multipleStatements` solo para pruebas); `globalSetup` del proyecto `integration` · `BACKEND/tests/helpers/baseDatos.js`
-- [ ] T003 [P] Helper `firmarToken(idUsuario, opciones)` y `tokenVencido()` para las pruebas · `BACKEND/tests/helpers/token.js`
-- [ ] T004 [P] Helper `esperarContratoC3(body)`, sacado de `tests/app.test.js` para reutilizarlo · `BACKEND/tests/helpers/contrato.js`
+- [X] T001 Dividir Jest en los proyectos `unit` e `integration` y agregar los scripts `test:unit` y `test:integration` · `BACKEND/package.json`
+- [X] T002 [P] Helper que crea `dentalcare_test` si no existe y la recarga con `schema.sql` + `seed.sql` (conexión `multipleStatements` solo para pruebas); `globalSetup` del proyecto `integration` · `BACKEND/tests/helpers/baseDatos.js`
+- [X] T003 [P] Helper `firmarToken(idUsuario, opciones)` y `tokenVencido()` para las pruebas · `BACKEND/tests/helpers/token.js`
+- [X] T004 [P] Helper `esperarContratoC3(body)`, sacado de `tests/app.test.js` para reutilizarlo · `BACKEND/tests/helpers/contrato.js`
 
 ## Fase 2: Base (bloquea todas las historias)
 
@@ -31,15 +31,15 @@
 
 ### Base de datos
 
-- [ ] T005 Hacer `schema.sql` idempotente: quitar `CREATE DATABASE`/`USE`, agregar `FOREIGN_KEY_CHECKS=0` y `DROP TABLE IF EXISTS` en orden inverso. Crear `ROL`, `PERMISO`, `ROL_PERMISO` y `USUARIO` según data-model.md · `schema.sql` · RN-01, RN-02
-- [ ] T006 Semilla con 5 roles (4 base + AUXILIAR), 52 permisos (R-01), la asignación ROL_PERMISO de R-02 y 5 usuarios (al menos 1 por rol) · `seed.sql`
-- [ ] T007 [P] Registrar la entrada de la spec 001 (catálogo `modulo.accion`, `es_base`, `updated_at(3)`, origen `SRS/dentalCareBd.sql`) · `CAMBIOS.md`
+- [X] T005 Hacer `schema.sql` idempotente: quitar `CREATE DATABASE`/`USE`, agregar `FOREIGN_KEY_CHECKS=0` y `DROP TABLE IF EXISTS` en orden inverso. Crear `ROL`, `PERMISO`, `ROL_PERMISO` y `USUARIO` según data-model.md · `schema.sql` · RN-01, RN-02
+- [X] T006 Semilla con 5 roles (4 base + AUXILIAR), 52 permisos (R-01), la asignación ROL_PERMISO de R-02 y 5 usuarios (al menos 1 por rol) · `seed.sql`
+- [X] T007 [P] Registrar la entrada de la spec 001 (catálogo `modulo.accion`, `es_base`, `updated_at(3)`, origen `SRS/dentalCareBd.sql`) · `CAMBIOS.md`
 
 ### Utilidades y modelos (SQL)
 
-- [ ] T008 [P] Agregar al `Validador` las reglas `idPositivo(campo, valor)` y `fechaHoraIso(campo, valor)` (para `updatedAt`) · `BACKEND/src/utils/validacion.js`
-- [ ] T009 [P] `usuario.model.js` con `buscarSesion(idUsuario)`, que devuelve usuario + rol con sus estados · `BACKEND/src/models/usuario.model.js`
-- [ ] T010 [P] `permiso.model.js` con estas funciones; todas aceptan el ejecutor `db|tx` · `BACKEND/src/models/permiso.model.js`
+- [X] T008 [P] Agregar al `Validador` las reglas `idPositivo(campo, valor)` y `fechaHoraIso(campo, valor)` (para `updatedAt`) · `BACKEND/src/utils/validacion.js`
+- [X] T009 [P] `usuario.model.js` con `buscarSesion(idUsuario)`, que devuelve usuario + rol con sus estados · `BACKEND/src/models/usuario.model.js`
+- [X] T010 [P] `permiso.model.js` con estas funciones; todas aceptan el ejecutor `db|tx` · `BACKEND/src/models/permiso.model.js`
   - `listarCatalogo`
   - `buscarPorIds`
   - `listarPorRol`
@@ -47,7 +47,7 @@
   - `reemplazarDeRol`
   - `quitarDeRol`
   - `contarDeRol`
-- [ ] T011 [P] `rol.model.js` con estas funciones; todas aceptan el ejecutor `db|tx` · `BACKEND/src/models/rol.model.js`
+- [X] T011 [P] `rol.model.js` con estas funciones; todas aceptan el ejecutor `db|tx` · `BACKEND/src/models/rol.model.js`
   - `listar`, `contar`
   - `buscarPorId`, `buscarPorNombre(nombre, excluirId)`, `idPorNombre`
   - `crear`
@@ -61,25 +61,26 @@
 
 ### Seguridad transversal
 
-- [ ] T012 [P] Pruebas unitarias de `autorizar`: con permiso pasa; sin permiso → 403 `SIN_PERMISO` · `BACKEND/tests/unit/autorizar.test.js` · RNF-SEG-04
-- [ ] T013 [P] Pruebas de integración de seguridad, todas con sobre C3 · `BACKEND/tests/integration/seguridad.api.test.js` · RNF-SEG-04, SC-002
+- [X] T012 [P] Pruebas unitarias de `autorizar`: con permiso pasa; sin permiso → 403 `SIN_PERMISO` · `BACKEND/tests/unit/autorizar.test.js` · RNF-SEG-04
+- [X] T013 [P] Pruebas de integración de seguridad, todas con sobre C3 · `BACKEND/tests/integration/seguridad.api.test.js` · RNF-SEG-04, SC-002
   - Sin token → 401 `TOKEN_REQUERIDO`.
   - Token mal firmado → 401 `TOKEN_INVALIDO`.
   - Token vencido → 401 `TOKEN_VENCIDO`.
   - Usuario inactivo → 401 `SESION_INVALIDA`.
-  - Paciente en `POST /roles` → 403.
-- [ ] T014 Middleware `autenticar`: Bearer + `jwt.verify` + `usuario.model.buscarSesion` + `permiso.model.nombresPorRol`, guardado en `req.usuario.permisos` (un `Set`) · `BACKEND/src/middlewares/autenticar.js` · R-04
-- [ ] T015 Middleware `autorizar(...permisos)` · `BACKEND/src/middlewares/autorizar.js` · R-04
+  - Paciente sin `roles.crear` → 403 (en una ruta de prueba con los middlewares reales; contra `POST /roles` se verifica de nuevo en T020).
+  - FR-016: un permiso retirado en la BD se pierde en la siguiente petición, con el mismo token.
+- [X] T014 Middleware `autenticar`: Bearer + `jwt.verify` + `usuario.model.buscarSesion` + `permiso.model.nombresPorRol`, guardado en `req.usuario.permisos` (un `Set`) · `BACKEND/src/middlewares/autenticar.js` · R-04
+- [X] T015 Middleware `autorizar(...permisos)` · `BACKEND/src/middlewares/autorizar.js` · R-04
 
 ### Servicios, rutas y limpieza del código anterior
 
-- [ ] T016 `permiso.service.js` (catálogo agrupado por módulo, `nombresPorRol`). Actualizar el `require` en `acceso.js` y borrar `services/permiso.js` · `BACKEND/src/services/permiso.service.js`
-- [ ] T017 Crear el esqueleto de `rol.service.js` · `BACKEND/src/services/rol.service.js`
+- [X] T016 `permiso.service.js` (catálogo agrupado por módulo, `nombresPorRol`). Actualizar el `require` en `acceso.js` y borrar `services/permiso.js` · `BACKEND/src/services/permiso.service.js`
+- [X] T017 Crear el esqueleto de `rol.service.js` · `BACKEND/src/services/rol.service.js`
   - Incluye `obtenerPorId` (404 `ROL_NO_EXISTE`), `idPorNombre` y la exportación de `ROLES_BASE`.
   - Actualizar los `require` en `acceso.js` y `especialista.js`.
   - Borrar `services/rol.js`, `models/Rol.js`, `models/Permiso.js` y `models/RolPermiso.js`.
   - Comprobar con `grep` que no queda ninguna referencia.
-- [ ] T018 Crear `rol.routes.js` y `permiso.routes.js` con `autenticar` aplicado a todo el enrutador, y registrarlos en `/roles` y `/permisos` · `BACKEND/src/routes/index.js`
+- [X] T018 Crear `rol.routes.js` y `permiso.routes.js` con `autenticar` aplicado a todo el enrutador, y registrarlos en `/roles` y `/permisos` · `BACKEND/src/routes/index.js`
 
 ---
 
@@ -113,6 +114,7 @@
   - Rol inactivo → 409 `ROL_INACTIVO`.
   - Nombre duplicado → 409.
   - Campo vacío → 422.
+  - `permisos` sin `roles.editar` en ADMINISTRADOR → 409 `PERMISO_PROTEGIDO` (RN-04).
 - [ ] T024 [P] [US2] Pruebas de integración de los escenarios 1–4 · `BACKEND/tests/integration/roles.api.test.js` · HU-02
   - Escenario 1: `GET` devuelve datos, permisos y `updatedAt`.
   - Escenario 2: 200 con un `updatedAt` nuevo.
@@ -146,6 +148,7 @@
   - Lista vacía → 422 (RN-02).
   - Id inexistente → 422.
   - Rol inactivo → 409.
+  - ADMINISTRADOR sin algún `roles.*` → 409 `PERMISO_PROTEGIDO` (RN-04, FR-019).
   - Además, prueba del agrupado por módulo de `permiso.service`.
 - [ ] T032 [P] [US8] Pruebas de integración · `BACKEND/tests/integration/permisos.api.test.js` · HU-08
   - Escenario 1: 52 permisos agrupados.
@@ -203,6 +206,7 @@
   - Éxito.
   - Último permiso → 409 `ULTIMO_PERMISO` (RN-02, FR-017).
   - No asignado → 404 `PERMISO_NO_ASIGNADO`.
+  - Retirar `roles.ver` del ADMINISTRADOR → 409 `PERMISO_PROTEGIDO` (RN-04, FR-019).
 - [ ] T045 [P] [US9] Pruebas de integración · `BACKEND/tests/integration/permisos.api.test.js` · HU-09
   - Escenario 1: el usuario de ese rol recibe 403 **en su siguiente petición** (FR-016).
   - Escenario 2: 409.
@@ -219,8 +223,8 @@
 
 - [ ] T049 [P] Actualizar el README: endpoints de roles y permisos, bases `dentalcare_dev`/`dentalcare_test` y cómo firmar un token mientras no exista el login · `README.md`
 - [ ] T050 [P] Ejecutar paso a paso `quickstart.md` contra `dentalcare_dev` y corregir lo que no coincida · `specs/001-roles-permisos/quickstart.md`
-- [ ] T051 `npm run test:coverage` con todas las pruebas en verde; cada RN-01..03 con su caso de éxito y de rechazo · `BACKEND/`
-- [ ] T052 `/speckit.analyze`: comprobar que cada FR-001..018 está cubierto por al menos una tarea y una prueba; sin violaciones de la constitución · `specs/001-roles-permisos/`
+- [ ] T051 `npm run test:coverage` con todas las pruebas en verde; cada RN-01..04 con su caso de éxito y de rechazo · `BACKEND/`
+- [ ] T052 `/speckit.analyze`: comprobar que cada FR-001..019 está cubierto por al menos una tarea y una prueba; sin violaciones de la constitución · `specs/001-roles-permisos/`
 - [ ] T053 Abrir el PR `feature/001-roles-permisos` → `develop` con la trazabilidad HU/RF y la revisión de otro integrante (constitución, Gitflow)
 
 ---
@@ -262,4 +266,5 @@ Fase 1 (T001–T004) ──> Fase 2 (T005–T018) ──> US1 ──> US2 ──
 | FR-007 | T039–T040 | | FR-016 | T014, T045–T046 |
 | FR-008 | T037–T038 | | FR-017 | T044–T046 |
 | FR-009 | T027–T030 | | FR-018 | T047–T048 |
-| RNF-SEG-04 / SC-002 | T012–T015 | | RN-01..03 | T005, T019, T023, T027, T041, T044 |
+| FR-019 (RN-04) | T023, T031, T044 | | RNF-SEG-04 / SC-002 | T012–T015 |
+| RN-01..04 | T005, T019, T023, T027, T031, T041, T044 | | | |

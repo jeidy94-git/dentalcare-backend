@@ -1,7 +1,6 @@
 /**
  * Enrutador principal montado en /api/v1.
- * Cada spec registra aquí su enrutador, por ejemplo:
- *   router.use('/roles', require('./rol.routes'));
+ * Cada spec registra aquí su enrutador.
  */
 
 const { Router } = require('express');
@@ -13,5 +12,9 @@ const router = Router();
 router.get('/health', (req, res) => {
     responder(res, { estado: 'UP', fecha: new Date().toISOString() });
 });
+
+// Spec 001 · Roles y permisos
+router.use('/roles', require('./rol.routes'));
+router.use('/permisos', require('./permiso.routes'));
 
 module.exports = router;
