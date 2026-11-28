@@ -124,11 +124,21 @@ SELECT 5, `id_permiso` FROM `PERMISO` WHERE `nombre` IN (
 
 -- Usuarios con sus datos personales (al menos uno por rol): datos de PERSONAL y PACIENTE
 -- de la v2 y sus hashes bcrypt. Sofía López queda INACTIVA para la demo de eliminación (HU-17).
--- Contraseña de demo del administrador: admin@dentalcare.com / Admin2026*
+-- Contraseñas de demo (spec 003, research R-10): Admin2026* (administrador), Recepcion2026* (recepción),
+-- Especialista2026* (especialistas) y Paciente2026* (pacientes). Solo para demostración.
 INSERT INTO `USUARIO` (`id_usuario`, `id_rol`, `nombre`, `apellido`, `correo`, `tipo_documento`, `numero_documento`, `celular`, `direccion`, `ciudad`, `contrasena_hash`, `estado`) VALUES
 ( 1, 1, 'Laura', 'Gómez', 'admin@dentalcare.com', 'CC', '1010101001', '3009990001', 'Carrera 50 # 49-20', 'Rionegro', '$2a$10$QUOB1imQipamM.ht3H2rV.Jw4ywM8z81947SjJHnnBAsjwtppK80.', 'ACTIVO'),
-( 2, 2, 'Carlos', 'Pérez', 'recepcion@dentalcare.com', 'CC', '1010101002', '3009990002', 'Calle 47 # 52-15', 'Rionegro', '$2a$10$56a5JL4lJxUT4MpChKL2OOXBt1uU43sfFIBX9GtWjdZ.j1WRMQsQa', 'ACTIVO'),
-( 3, 3, 'Roberto', 'Martínez', 'dr.roberto@dentalcare.com', 'CC', '1010101003', '3009990003', 'Carrera 48 # 45-30', 'Rionegro', '$2a$10$IeEl1lFiJwZO6f58HU2BIO307X0M8ZTP4MFwyRcyfXm08tWf7AHHq', 'ACTIVO'),
-( 4, 3, 'Sofía', 'López', 'dra.sofia@dentalcare.com', 'CC', '1010101004', '3009990004', 'Calle 43 # 55-08', 'Rionegro', '$2a$10$Yq.Uf1ODhBoQhHpY9h1tceo0q7XfPLC8LhevX.0xqi6PiZqIKLKm2', 'INACTIVO'),
-(16, 4, 'Andrés', 'Galvis', 'andres.galvis@gmail.com', 'CC', '1036000101', '3001110001', 'Calle 10 # 43-12', 'Rionegro', '$2a$10$xPz3BkvtAFmbNbAY2AYC4OZDAZj.moXO554MN0dmgWwe8wKVyRlkW', 'ACTIVO'),
-(17, 4, 'Carolina', 'Villa', 'carolina.villa@hotmail.com', 'CC', '1036000102', '3001110002', 'Carrera 70 # 32-45', 'Rionegro', '$2a$10$s2F.uVE67wm1px1hBPHWiO1ct2zvW9jbsqbwS7r8mAd31n9WEW5Ty', 'ACTIVO');
+( 2, 2, 'Carlos', 'Pérez', 'recepcion@dentalcare.com', 'CC', '1010101002', '3009990002', 'Calle 47 # 52-15', 'Rionegro', '$2b$10$PNblrROtlhP1Rj.kgneZQ.Ac7rhv.657yWWnAy.rM39Mnajl7RqGG', 'ACTIVO'),
+( 3, 3, 'Roberto', 'Martínez', 'dr.roberto@dentalcare.com', 'CC', '1010101003', '3009990003', 'Carrera 48 # 45-30', 'Rionegro', '$2b$10$R98yG2R1eQ3v/QcF9rCbz.aWLkAZPTf5W0tVYG/LtuOt6r05FL55u', 'ACTIVO'),
+( 4, 3, 'Sofía', 'López', 'dra.sofia@dentalcare.com', 'CC', '1010101004', '3009990004', 'Calle 43 # 55-08', 'Rionegro', '$2b$10$z.ogUUqcooIzqmFearAEfOV/4pOjviNU8sOtLOse4mapniW6MmlIC', 'INACTIVO'),
+(16, 4, 'Andrés', 'Galvis', 'andres.galvis@gmail.com', 'CC', '1036000101', '3001110001', 'Calle 10 # 43-12', 'Rionegro', '$2b$10$XZDEpXklnUrkNKfUIWL4pO5Zc2cK5kAjCOTJimQoj5olaYiRaFQ5m', 'ACTIVO'),
+(17, 4, 'Carolina', 'Villa', 'carolina.villa@hotmail.com', 'CC', '1036000102', '3001110002', 'Carrera 70 # 32-45', 'Rionegro', '$2b$10$jB92jEm8vmh3.2T5tZHYU.JmYPVZ7s3hIUpcpzhQY9.bLwBJM08B.', 'ACTIVO');
+
+-- ============================================================================
+-- Spec 003 · Gestión de acceso
+-- ============================================================================
+
+-- Fichas mínimas de los pacientes semilla, con la autorización de datos sensibles (Ley 1581).
+INSERT INTO `PACIENTE` (`id_paciente`, `id_usuario`, `autoriza_datos_sensibles`, `fecha_autorizacion`, `estado`) VALUES
+(1, 16, 1, '2026-09-11 17:40:31.000', 'ACTIVO'),
+(2, 17, 1, '2026-09-11 17:40:31.000', 'ACTIVO');

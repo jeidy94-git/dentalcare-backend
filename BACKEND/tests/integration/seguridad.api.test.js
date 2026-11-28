@@ -56,6 +56,15 @@ describe('autenticar (RNF-SEG-04)', () => {
         esperarError(await request(appPrueba).get('/protegida').set(...bearer(9999)), 401, 'SESION_INVALIDA');
     });
 
+    test('FR-007 (spec 003): un token con una versión de sesión anterior responde 401 SESION_CERRADA', async () => {
+        await db.ejecutarConsulta('UPDATE USUARIO SET version_sesion = 2 WHERE id_usuario = ?', [USUARIOS.ADMINISTRADOR]);
+        const viejo = firmarToken(USUARIOS.ADMINISTRADOR, { ver: 1 });
+        esperarError(await request(appPrueba).get('/protegida').set('Authorization', `Bearer ${viejo}`), 401, 'SESION_CERRADA');
+        const vigente = firmarToken(USUARIOS.ADMINISTRADOR, { ver: 2 });
+        expect((await request(appPrueba).get('/protegida').set('Authorization', `Bearer ${vigente}`)).status).toBe(200);
+        await db.ejecutarConsulta('UPDATE USUARIO SET version_sesion = 0 WHERE id_usuario = ?', [USUARIOS.ADMINISTRADOR]);
+    });
+
     test('un administrador activo pasa y queda en req.usuario', async () => {
         const res = await request(appPrueba).get('/protegida').set(...bearer(USUARIOS.ADMINISTRADOR));
         expect(res.status).toBe(200);

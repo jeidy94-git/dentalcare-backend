@@ -15,47 +15,47 @@
 
 ## Fase 1: Preparación
 
-- [ ] T001 Instalar `nodemailer` y documentar en `.env.example` las variables `CORREO_MODO`, `CORREO_REMITENTE`, `FRONTEND_URL` y `SMTP_HOST/PORT/SEGURO/USER/PASS` · `BACKEND/package.json`, `.env.example` · R-06
-- [ ] T002 [P] Agregar al helper de pruebas `firmarToken` la opción `ver`, y crear el helper `iniciarSesion(correo, contrasena)` que obtiene un token real del login · `BACKEND/tests/helpers/token.js` · R-01
+- [X] T001 Instalar `nodemailer` y documentar en `.env.example` las variables `CORREO_MODO`, `CORREO_REMITENTE`, `FRONTEND_URL` y `SMTP_HOST/PORT/SEGURO/USER/PASS` · `BACKEND/package.json`, `.env.example` · R-06
+- [X] T002 [P] Agregar al helper de pruebas `firmarToken` la opción `ver`, y crear el helper `iniciarSesion(correo, contrasena)` que obtiene un token real del login · `BACKEND/tests/helpers/token.js` · R-01
 
 ## Fase 2: Base (bloquea todas las historias)
 
 ### Base de datos
 
-- [ ] T003 Actualizar `schema.sql` según data-model.md · `schema.sql` · R-01, R-03, R-04, R-05
+- [X] T003 Actualizar `schema.sql` según data-model.md · `schema.sql` · R-01, R-03, R-04, R-05
   - Agregar `USUARIO.version_sesion`.
   - Crear `PACIENTE` mínima, `TOKEN_RECUPERACION` y `LOG_AUDITORIA` (con sus índices).
   - Incluir las tablas nuevas en el `DROP` del inicio.
-- [ ] T004 Actualizar la semilla · `seed.sql` · R-10
+- [X] T004 Actualizar la semilla · `seed.sql` · R-10
   - Fichas PACIENTE de los usuarios 16 y 17.
   - Regenerar los hashes de demo de los usuarios 2, 3, 4, 16 y 17 (`Recepcion2026*`, `Especialista2026*`, `Paciente2026*`).
-- [ ] T005 [P] Registrar en `CAMBIOS.md` las tablas nuevas, el cambio de USUARIO, el renombre de `PASSWORD_RESET` a `TOKEN_RECUPERACION` y las contraseñas de demo · `CAMBIOS.md`
+- [X] T005 [P] Registrar en `CAMBIOS.md` las tablas nuevas, el cambio de USUARIO, el renombre de `PASSWORD_RESET` a `TOKEN_RECUPERACION` y las contraseñas de demo · `CAMBIOS.md`
 
 ### Modelos y servicios base
 
-- [ ] T006 [P] Ampliar `usuario.model` · `BACKEND/src/models/usuario.model.js` · R-01
+- [X] T006 [P] Ampliar `usuario.model` · `BACKEND/src/models/usuario.model.js` · R-01
   - `buscarCredenciales(correo)`: único SELECT con `contrasena_hash`, usado solo por `auth.service`.
   - `buscarSesion` devuelve `versionSesion`.
   - `incrementarVersionSesion(id, tx)` y `actualizarContrasena(id, hash, tx)`.
-- [ ] T007 [P] Crear `paciente.model.js` con `crearFichaMinima(idUsuario, tx)` y `buscarPorUsuario` · `BACKEND/src/models/paciente.model.js` · R-04
-- [ ] T008 [P] Crear `token-recuperacion.model.js` · `BACKEND/src/models/token-recuperacion.model.js` · R-05
+- [X] T007 [P] Crear `paciente.model.js` con `crearFichaMinima(idUsuario, tx)` y `buscarPorUsuario` · `BACKEND/src/models/paciente.model.js` · R-04
+- [X] T008 [P] Crear `token-recuperacion.model.js` · `BACKEND/src/models/token-recuperacion.model.js` · R-05
   - `crear`.
   - `anularPendientes(idUsuario, tx)`.
   - `buscarPorHash(hash, tx, { bloquear })`.
   - `marcarUsado`.
-- [ ] T009 [P] Crear `auditoria.model.js`, que solo inserta (`registrar`) y cuenta (`contarFallosRecientes(correo)`, con la ventana de R-02) · `BACKEND/src/models/auditoria.model.js` · R-02, R-03
-- [ ] T010 [P] Pruebas unitarias de `correo.service` · `BACKEND/tests/unit/correo.service.test.js` · R-06
+- [X] T009 [P] Crear `auditoria.model.js`, que solo inserta (`registrar`) y cuenta (`contarFallosRecientes(correo)`, con la ventana de R-02) · `BACKEND/src/models/auditoria.model.js` · R-02, R-03
+- [X] T010 [P] Pruebas unitarias de `correo.service` · `BACKEND/tests/unit/correo.service.test.js` · R-06
   - El modo consola guarda en la bandeja.
   - El modo smtp llama al transporte simulado de nodemailer.
   - Un modo desconocido → error de configuración.
-- [ ] T011 Crear `correo.service.js` (consola/smtp, bandeja en memoria, nodemailer cargado de forma diferida) · `BACKEND/src/services/correo.service.js` · R-06
-- [ ] T012 [P] Pruebas unitarias de `auditoria.service` · `BACKEND/tests/unit/auditoria.service.test.js` · R-03
+- [X] T011 Crear `correo.service.js` (consola/smtp, bandeja en memoria, nodemailer cargado de forma diferida) · `BACKEND/src/services/correo.service.js` · R-06
+- [X] T012 [P] Pruebas unitarias de `auditoria.service` · `BACKEND/tests/unit/auditoria.service.test.js` · R-03
   - Registra la acción sin datos sensibles.
   - Un fallo al registrar no rompe la operación principal, pero queda en la consola de errores.
-- [ ] T013 Crear `auditoria.service.js` (`registrar(evento)` y `estadoBloqueo(correo)` → `{ bloqueado, segundosRestantes }`) · `BACKEND/src/services/auditoria.service.js` · R-02
-- [ ] T014 `autenticar`: comparar `ver` del JWT con `version_sesion` → 401 `SESION_CERRADA`, con su prueba en `seguridad.api.test.js` · `BACKEND/src/middlewares/autenticar.js` · FR-007, R-01
-- [ ] T015 `usuario.service`: hacer públicas `validarDatosPersonales`, `normalizar` y `verificarDuplicados` para reutilizarlas desde `auth.service`, sin cambiar su comportamiento (las 212 pruebas siguen en verde) · `BACKEND/src/services/usuario.service.js` · R-04
-- [ ] T016 Crear `auth.routes.js`, montado en `/auth`: rutas públicas y `logout` con `autenticar` · `BACKEND/src/routes/auth.routes.js`, `BACKEND/src/routes/index.js` · R-08
+- [X] T013 Crear `auditoria.service.js` (`registrar(evento)` y `estadoBloqueo(correo)` → `{ bloqueado, segundosRestantes }`) · `BACKEND/src/services/auditoria.service.js` · R-02
+- [X] T014 `autenticar`: comparar `ver` del JWT con `version_sesion` → 401 `SESION_CERRADA`, con su prueba en `seguridad.api.test.js` · `BACKEND/src/middlewares/autenticar.js` · FR-007, R-01
+- [X] T015 `usuario.service`: hacer públicas `validarDatosPersonales`, `normalizar` y `verificarDuplicados` para reutilizarlas desde `auth.service`, sin cambiar su comportamiento (las 212 pruebas siguen en verde) · `BACKEND/src/services/usuario.service.js` · R-04
+- [X] T016 Crear `auth.routes.js`, montado en `/auth`: rutas públicas y `logout` con `autenticar` · `BACKEND/src/routes/auth.routes.js`, `BACKEND/src/routes/index.js` · R-08
 
 **Punto de control**: `npm test` y `npm run test:postman` en verde con el esquema nuevo.
 

@@ -18,6 +18,7 @@ const { responderError } = require('../utils/respuesta');
 // eslint-disable-next-line no-unused-vars
 function manejarErrores(err, req, res, next) {
     if (err instanceof ErrorNegocio) {
+        if (err.cabeceras) res.set(err.cabeceras); // p. ej. Retry-After en el 429 (spec 003)
         return responderError(res, err.status, err.codigo, err.message, err.detalles);
     }
 

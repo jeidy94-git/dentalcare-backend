@@ -72,17 +72,17 @@ class UsuarioService {
 
     /** Registra un usuario ACTIVO (HU-11 · FR-001, FR-002, RN-04, RN-26). */
     async crear(datos = {}, actor) {
-        const validador = this.#validarDatosPersonales(new Validador(), datos)
+        const validador = this.validarDatosPersonales(new Validador(), datos)
             .entero('idRol', datos.idRol, { min: 1 })
             .contrasena('contrasena', datos.contrasena);
         validador.validar();
 
-        const limpios = { ...this.#normalizar(datos), idRol: Number(datos.idRol) };
+        const limpios = { ...this.normalizar(datos), idRol: Number(datos.idRol) };
         const rol = await this.#rolAsignable(limpios.idRol);
         if (this.esAdministrador(rol.nombreRol)) {
             this.exigirPermisoAdministracion(actor, 'crear una cuenta de administrador');
         }
-        await this.#verificarDuplicados(limpios);
+        await this.verificarDuplicados(limpios);
 
         const contrasenaHash = await bcrypt.hash(String(datos.contrasena), COSTO_BCRYPT);
         const idUsuario = await usuarioModel.crear({ ...limpios, contrasenaHash });
@@ -94,7 +94,7 @@ class UsuarioService {
      * `updatedAt` debe ser la versión leída al abrir el formulario.
      */
     async actualizar(idUsuario, datos = {}, actor) {
-        this.#validarDatosPersonales(new Validador(), datos)
+        this.validarDatosPersonales(new Validador(), datos)
             .entero('idRol', datos.idRol, { min: 1 })
             .fechaHoraIso('updatedAt', datos.updatedAt)
             .validar();
@@ -102,7 +102,7 @@ class UsuarioService {
         const actual = await this.obtenerPorId(idUsuario);
         this.#exigirActivo(actual);
 
-        const limpios = { ...this.#normalizar(datos), idRol: Number(datos.idRol) };
+        const limpios = { ...this.normalizar(datos), idRol: Number(datos.idRol) };
         const cambiaRol = limpios.idRol !== actual.idRol;
         const rolNuevo = cambiaRol ? await this.#rolAsignable(limpios.idRol) : { nombreRol: actual.nombreRol };
 
@@ -111,7 +111,7 @@ class UsuarioService {
         } else if (this.esAdministrador(actual.nombreRol)) {
             this.exigirPermisoAdministracion(actor, 'editar una cuenta de administrador');
         }
-        await this.#verificarDuplicados(limpios, idUsuario);
+        await this.verificarDuplicados(limpios, idUsuario);
 
         const pierdeAdministracion = this.esAdministrador(actual.nombreRol) && !this.esAdministrador(rolNuevo.nombreRol);
         await this.#guardarConVersion(idUsuario, limpios, datos.updatedAt, pierdeAdministracion);
@@ -120,12 +120,12 @@ class UsuarioService {
 
     /** Actualiza mis datos personales; rol y estado no se tocan (HU-18 esc. 2-3 · FR-011). */
     async actualizarPerfil(actor, datos = {}) {
-        this.#validarDatosPersonales(new Validador(), datos).fechaHoraIso('updatedAt', datos.updatedAt).validar();
+        this.validarDatosPersonales(new Validador(), datos).fechaHoraIso('updatedAt', datos.updatedAt).validar();
 
         const actual = await this.obtenerPorId(actor.idUsuario);
         this.#exigirActivo(actual);
-        const limpios = { ...this.#normalizar(datos), idRol: actual.idRol };
-        await this.#verificarDuplicados(limpios, actual.idUsuario);
+        const limpios = { ...this.normalizar(datos), idRol: actual.idRol };
+        await this.verificarDuplicados(limpios, actual.idUsuario);
         await this.#guardarConVersion(actual.idUsuario, limpios, datos.updatedAt, false);
         return this.obtenerPorId(actual.idUsuario);
     }
@@ -214,8 +214,11 @@ class UsuarioService {
 
     // ------------------------------------------------------------------ privados
 
-    /** Validaciones de HU-11 comunes a registro, edición y perfil. */
-    #validarDatosPersonales(validador, d) {
+    // ------------------------------------------------------------------ validaciones reutilizables
+    // Públicas para que auth.service (spec 003, registro de pacientes) aplique exactamente las mismas reglas.
+
+    /** Validaciones de HU-11 comunes a registro, edición, perfil y registro en línea. */
+    validarDatosPersonales(validador, d) {
         return validador
             .texto('nombre', d.nombre, { max: 20 })
             .texto('apellido', d.apellido, { max: 40 })
@@ -227,7 +230,7 @@ class UsuarioService {
             .texto('ciudad', d.ciudad, { max: 40 });
     }
 
-    #normalizar(d) {
+    normalizar(d) {
         return {
             nombre: texto(d.nombre),
             apellido: texto(d.apellido),
@@ -252,7 +255,7 @@ class UsuarioService {
     }
 
     /** RN-04: 409 indicando cuál o cuáles campos ya están registrados (HU-11 esc. 2). */
-    async #verificarDuplicados(limpios, excluirId = 0) {
+    async verificarDuplicados(limpios, excluirId = 0) {
         const repetidos = await usuarioModel.buscarDuplicados(
             { correo: limpios.correo, numeroDocumento: limpios.numeroDocumento, celular: limpios.celular },
             excluirId

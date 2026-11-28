@@ -2,7 +2,8 @@
  * Modelo USUARIO (solo SQL). Specs 001 (autenticación) y 002 (gestión de usuarios).
  * Cada función recibe un ejecutor opcional: `db` (por defecto) o el `tx` de db.transaccion().
  *
- * Seguridad (RNF-SEG-02): ninguna lectura selecciona `contrasena_hash`; las columnas son explícitas.
+ * Seguridad (RNF-SEG-02): ninguna lectura selecciona `contrasena_hash`, salvo `buscarCredenciales`,
+ * que solo usa auth.service para verificar la contraseña del login (spec 003).
  */
 
 const db = require('../config/database');
@@ -62,7 +63,7 @@ function construirFiltro({ q, rol, estado } = {}) {
 /** Usuario con su rol y los estados de ambos, o null si no existe (lo usa `autenticar`). */
 async function buscarSesion(idUsuario, ejecutor = db) {
     const filas = await ejecutor.ejecutarConsulta(
-        `SELECT u.id_usuario, u.correo, u.estado, u.id_rol, r.nombre_rol, r.estado AS estado_rol ${DESDE}
+        `SELECT u.id_usuario, u.correo, u.estado, u.version_sesion, u.id_rol, r.nombre_rol, r.estado AS estado_rol ${DESDE}
           WHERE u.id_usuario = ?`,
         [idUsuario]
     );
@@ -72,8 +73,32 @@ async function buscarSesion(idUsuario, ejecutor = db) {
         idUsuario: f.id_usuario,
         correo: f.correo,
         estado: f.estado,
+        versionSesion: Number(f.version_sesion),
         idRol: f.id_rol,
         nombreRol: f.nombre_rol,
+        estadoRol: f.estado_rol,
+    };
+}
+
+/**
+ * Datos para verificar el login (spec 003). ÚNICA lectura que trae el hash de la contraseña:
+ * solo la usa auth.service y nunca se devuelve al cliente.
+ */
+async function buscarCredenciales(correo, ejecutor = db) {
+    const filas = await ejecutor.ejecutarConsulta(
+        `SELECT u.id_usuario, u.correo, u.contrasena_hash, u.estado, u.version_sesion, u.id_rol, r.estado AS estado_rol
+           ${DESDE} WHERE u.correo = ?`,
+        [correo]
+    );
+    if (filas.length === 0) return null;
+    const f = filas[0];
+    return {
+        idUsuario: f.id_usuario,
+        correo: f.correo,
+        contrasenaHash: f.contrasena_hash,
+        estado: f.estado,
+        versionSesion: Number(f.version_sesion),
+        idRol: f.id_rol,
         estadoRol: f.estado_rol,
     };
 }
@@ -175,6 +200,26 @@ async function eliminar(idUsuario, ejecutor = db) {
     return r.affectedRows;
 }
 
+/** Invalida todas las sesiones del usuario (logout, spec 003 · R-01). */
+async function incrementarVersionSesion(idUsuario, ejecutor = db) {
+    const r = await ejecutor.ejecutarConsulta(
+        'UPDATE USUARIO SET version_sesion = version_sesion + 1 WHERE id_usuario = ?',
+        [idUsuario]
+    );
+    return r.affectedRows;
+}
+
+/** Nueva contraseña (hash bcrypt) y cierre de todas las sesiones (restablecimiento, spec 003 · R-05). */
+async function actualizarContrasena(idUsuario, contrasenaHash, ejecutor = db) {
+    const r = await ejecutor.ejecutarConsulta(
+        `UPDATE USUARIO
+            SET contrasena_hash = ?, version_sesion = version_sesion + 1, updated_at = CURRENT_TIMESTAMP(3)
+          WHERE id_usuario = ?`,
+        [contrasenaHash, idUsuario]
+    );
+    return r.affectedRows;
+}
+
 /**
  * Bloquea (FOR UPDATE) y devuelve los ids de los administradores activos (RN-27).
  * Debe llamarse dentro de una transacción para que dos operaciones simultáneas no dejen el sistema sin administrador.
@@ -190,6 +235,9 @@ async function bloquearAdministradoresActivos(ejecutor) {
 
 module.exports = {
     buscarSesion,
+    buscarCredenciales,
+    incrementarVersionSesion,
+    actualizarContrasena,
     listar,
     contar,
     buscarPorId,
