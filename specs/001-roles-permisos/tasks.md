@@ -91,22 +91,22 @@
 **Objetivo**: `POST /roles` crea el rol con sus permisos.
 **Prueba independiente**: `POST /api/v1/roles` cumple los escenarios 1–3.
 
-- [ ] T019 [P] [US1] Pruebas unitarias de `crear` · `BACKEND/tests/unit/rol.service.test.js` · RF-ROL-01, RF-ROL-02, RF-ROL-15
+- [X] T019 [P] [US1] Pruebas unitarias de `crear` · `BACKEND/tests/unit/rol.service.test.js` · RF-ROL-01, RF-ROL-02, RF-ROL-15
   - Éxito.
   - Nombre duplicado → 409 `ROL_DUPLICADO` (RN-02).
   - Sin permisos → 422 (RN-02, FR-015).
   - Nombre vacío o de más de 40 caracteres → 422.
   - Permiso inexistente → 422 `PERMISO_NO_EXISTE`.
-- [ ] T020 [P] [US1] Pruebas de integración del escenario 1 (201 con detalle), escenario 2 (409) y escenario 3 (422 con `details` por campo) · `BACKEND/tests/integration/roles.api.test.js` · HU-01
-- [ ] T021 [US1] `rol.service.crear` en una transacción (ROL + ROL_PERMISO) · `BACKEND/src/services/rol.service.js` · FR-001, FR-002
-- [ ] T022 [US1] `rol.controller.crear` (201) y la ruta `POST /` con `autorizar('roles.crear')` · `BACKEND/src/controllers/rol.controller.js`, `BACKEND/src/routes/rol.routes.js`
+- [X] T020 [P] [US1] Pruebas de integración del escenario 1 (201 con detalle), escenario 2 (409) y escenario 3 (422 con `details` por campo) · `BACKEND/tests/integration/roles.api.test.js` · HU-01
+- [X] T021 [US1] `rol.service.crear` en una transacción (ROL + ROL_PERMISO) · `BACKEND/src/services/rol.service.js` · FR-001, FR-002
+- [X] T022 [US1] `rol.controller.crear` (201) y la ruta `POST /` con `autorizar('roles.crear')` · `BACKEND/src/controllers/rol.controller.js`, `BACKEND/src/routes/rol.routes.js`
 
 ### US2: Editar un rol (HU-02 · P1)
 
 **Objetivo**: Formulario precargado y edición con bloqueo optimista.
 **Prueba independiente**: `GET /api/v1/roles/:id` y `PUT /api/v1/roles/:id` cumplen los escenarios 1–4.
 
-- [ ] T023 [P] [US2] Pruebas unitarias de `actualizar` · `BACKEND/tests/unit/rol.service.test.js` · RF-ROL-03, RF-ROL-04, RF-ROL-05
+- [X] T023 [P] [US2] Pruebas unitarias de `actualizar` · `BACKEND/tests/unit/rol.service.test.js` · RF-ROL-03, RF-ROL-04, RF-ROL-05
   - Éxito.
   - `updatedAt` distinto → 409 `DATOS_DESACTUALIZADOS` (FR-004).
   - `updatedAt` faltante → 422.
@@ -115,47 +115,47 @@
   - Nombre duplicado → 409.
   - Campo vacío → 422.
   - `permisos` sin `roles.editar` en ADMINISTRADOR → 409 `PERMISO_PROTEGIDO` (RN-04).
-- [ ] T024 [P] [US2] Pruebas de integración de los escenarios 1–4 · `BACKEND/tests/integration/roles.api.test.js` · HU-02
+- [X] T024 [P] [US2] Pruebas de integración de los escenarios 1–4 · `BACKEND/tests/integration/roles.api.test.js` · HU-02
   - Escenario 1: `GET` devuelve datos, permisos y `updatedAt`.
   - Escenario 2: 200 con un `updatedAt` nuevo.
   - Escenario 3: dos `PUT` con el mismo `updatedAt`; el segundo → 409.
   - Escenario 4: 422 y 409.
-- [ ] T025 [US2] `rol.service.obtenerDetalle` (rol + usuarios + `totalUsuariosActivos` + módulos) y `actualizar` (`UPDATE … WHERE updated_at = ?` atómico + reemplazo opcional de permisos en una transacción) · `BACKEND/src/services/rol.service.js` · FR-003, FR-004, FR-005
-- [ ] T026 [US2] Controladores `obtener` y `actualizar`, y las rutas `GET /:id` (`roles.ver`) y `PUT /:id` (`roles.editar`) · `BACKEND/src/controllers/rol.controller.js`, `BACKEND/src/routes/rol.routes.js`
+- [X] T025 [US2] `rol.service.obtenerDetalle` (rol + usuarios + `totalUsuariosActivos` + módulos) y `actualizar` (`UPDATE … WHERE updated_at = ?` atómico + reemplazo opcional de permisos en una transacción) · `BACKEND/src/services/rol.service.js` · FR-003, FR-004, FR-005
+- [X] T026 [US2] Controladores `obtener` y `actualizar`, y las rutas `GET /:id` (`roles.ver`) y `PUT /:id` (`roles.editar`) · `BACKEND/src/controllers/rol.controller.js`, `BACKEND/src/routes/rol.routes.js`
 
 ### US6: Cambiar el estado de un rol (HU-06 · P1)
 
 **Objetivo**: Activar o inactivar un rol; al inactivarlo se inactivan sus usuarios.
 **Prueba independiente**: `PATCH /api/v1/roles/:id/estado` cumple los escenarios 1–3.
 
-- [ ] T027 [P] [US6] Pruebas unitarias de `cambiarEstado` · `BACKEND/tests/unit/rol.service.test.js` · RF-ROL-09, RF-ROL-10, RF-ROL-11
+- [X] T027 [P] [US6] Pruebas unitarias de `cambiarEstado` · `BACKEND/tests/unit/rol.service.test.js` · RF-ROL-09, RF-ROL-10, RF-ROL-11
   - Inactivar un rol con 3 usuarios activos → `usuariosInactivados: 3` (RN-03).
   - Activar no reactiva a los usuarios.
   - Rol base → 409 `ROL_BASE` (RN-01, FR-011).
   - Mismo estado → 409 `MISMO_ESTADO`.
   - Estado inválido → 422.
-- [ ] T028 [P] [US6] Pruebas de integración de los escenarios 1–3 (verificar en la BD que los usuarios del rol quedaron `INACTIVO`) · `BACKEND/tests/integration/roles.api.test.js` · HU-06
-- [ ] T029 [US6] `rol.service.cambiarEstado` en una transacción (ROL + USUARIO) · `BACKEND/src/services/rol.service.js` · FR-009, FR-010, FR-011
-- [ ] T030 [US6] Controlador y ruta `PATCH /:id/estado` con `autorizar('roles.cambiar_estado')` · `BACKEND/src/controllers/rol.controller.js`, `BACKEND/src/routes/rol.routes.js`
+- [X] T028 [P] [US6] Pruebas de integración de los escenarios 1–3 (verificar en la BD que los usuarios del rol quedaron `INACTIVO`) · `BACKEND/tests/integration/roles.api.test.js` · HU-06
+- [X] T029 [US6] `rol.service.cambiarEstado` en una transacción (ROL + USUARIO) · `BACKEND/src/services/rol.service.js` · FR-009, FR-010, FR-011
+- [X] T030 [US6] Controlador y ruta `PATCH /:id/estado` con `autorizar('roles.cambiar_estado')` · `BACKEND/src/controllers/rol.controller.js`, `BACKEND/src/routes/rol.routes.js`
 
 ### US8: Asignar permisos a un rol (HU-08 · P1)
 
 **Objetivo**: Ver el catálogo agrupado y reemplazar los permisos del rol.
 **Prueba independiente**: `GET /api/v1/permisos` y `PUT /api/v1/roles/:id/permisos` cumplen los escenarios 1–3.
 
-- [ ] T031 [P] [US8] Pruebas unitarias de `reemplazarPermisos` · `BACKEND/tests/unit/rol.service.test.js` y `permiso.service.test.js` · RF-ROL-14, RF-ROL-15
+- [X] T031 [P] [US8] Pruebas unitarias de `reemplazarPermisos` · `BACKEND/tests/unit/rol.service.test.js` y `permiso.service.test.js` · RF-ROL-14, RF-ROL-15
   - Éxito con `citas.ver` + `citas.crear`.
   - Lista vacía → 422 (RN-02).
   - Id inexistente → 422.
   - Rol inactivo → 409.
   - ADMINISTRADOR sin algún `roles.*` → 409 `PERMISO_PROTEGIDO` (RN-04, FR-019).
   - Además, prueba del agrupado por módulo de `permiso.service`.
-- [ ] T032 [P] [US8] Pruebas de integración · `BACKEND/tests/integration/permisos.api.test.js` · HU-08
+- [X] T032 [P] [US8] Pruebas de integración · `BACKEND/tests/integration/permisos.api.test.js` · HU-08
   - Escenario 1: 52 permisos agrupados.
   - Escenario 2: quedan exactamente `citas.ver` y `citas.crear`.
   - Escenario 3: 422.
-- [ ] T033 [US8] `rol.service.reemplazarPermisos` (transacción: borrar + insertar + `tocar` el rol; `updatedAt` opcional) · `BACKEND/src/services/rol.service.js` · FR-014, FR-015
-- [ ] T034 [US8] `permiso.controller.listar` + `GET /permisos` (`roles.ver`); `rol.controller.reemplazarPermisos` + `PUT /:id/permisos` (`roles.editar`) · `BACKEND/src/controllers/*.controller.js`, `BACKEND/src/routes/*.routes.js`
+- [X] T033 [US8] `rol.service.reemplazarPermisos` (transacción: borrar + insertar + `tocar` el rol; `updatedAt` opcional) · `BACKEND/src/services/rol.service.js` · FR-014, FR-015
+- [X] T034 [US8] `permiso.controller.listar` + `GET /permisos` (`roles.ver`); `rol.controller.reemplazarPermisos` + `PUT /:id/permisos` (`roles.editar`) · `BACKEND/src/controllers/*.controller.js`, `BACKEND/src/routes/*.routes.js`
 
 **Punto de control del MVP**: US1, US2, US6 y US8 en verde. Se puede hacer una demo de crear, editar, activar/inactivar y asignar permisos.
 

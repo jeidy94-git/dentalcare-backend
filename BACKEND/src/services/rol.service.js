@@ -8,15 +8,27 @@
  *  RN-03 Al inactivar un rol se inactivan sus usuarios; no se elimina un rol con usuarios.
  *  RN-04 El rol ADMINISTRADOR conserva siempre los permisos roles.*.
  *
- * Esqueleto de la fase 2 (T017). Cada historia agrega aquí sus operaciones (tasks.md, fases 3 y 4).
+ * Los nombres de rol se guardan en MAYÚSCULAS y sin espacios a los lados (como los roles base).
  */
 
+const db = require('../config/database');
 const rolModel = require('../models/rol.model');
+const permisoModel = require('../models/permiso.model');
+const { agruparPorModulo } = require('./permiso.service');
 const ErrorNegocio = require('../utils/ErrorNegocio');
+const { Validador, limpio } = require('../utils/validacion');
 
 const ROLES_BASE = ['ADMINISTRADOR', 'RECEPCIONISTA', 'ESPECIALISTA', 'PACIENTE'];
+const ESTADOS = ['ACTIVO', 'INACTIVO'];
+const ROL_PROTEGIDO = 'ADMINISTRADOR';
+const PERMISOS_PROTEGIDOS = ['roles.ver', 'roles.crear', 'roles.editar', 'roles.cambiar_estado', 'roles.eliminar'];
+
+const normalizarNombre = (nombre) => String(nombre).trim().toUpperCase();
+const mayusculas = (valor) => (valor === undefined || valor === null ? valor : String(valor).trim().toUpperCase());
 
 class RolService {
+    // ------------------------------------------------------------------ consultas
+
     /** Rol por id o 404 «Rol no encontrado» (HU-04 esc. 2). */
     async obtenerPorId(idRol) {
         const rol = await rolModel.buscarPorId(idRol);
@@ -24,6 +36,27 @@ class RolService {
             throw new ErrorNegocio(404, 'ROL_NO_EXISTE', 'Rol no encontrado');
         }
         return rol;
+    }
+
+    /** Detalle: datos del rol, usuarios asociados y permisos agrupados por módulo (FR-007, HU-02 esc. 1). */
+    async obtenerDetalle(idRol) {
+        const rol = await this.obtenerPorId(idRol);
+        const [usuarios, permisos] = await Promise.all([
+            rolModel.listarUsuarios(idRol),
+            permisoModel.listarPorRol(idRol),
+        ]);
+        return {
+            ...rol,
+            usuarios,
+            totalUsuariosActivos: usuarios.filter((u) => u.estado === 'ACTIVO').length,
+            modulos: agruparPorModulo(permisos),
+        };
+    }
+
+    /** Permisos del rol agrupados por módulo (FR-018). */
+    async listarPermisos(idRol) {
+        await this.obtenerPorId(idRol);
+        return agruparPorModulo(await permisoModel.listarPorRol(idRol));
     }
 
     /** Id de un rol base por su nombre (lo usan usuarios, especialistas y el registro de pacientes). */
@@ -34,7 +67,182 @@ class RolService {
         }
         return idRol;
     }
+
+    // ------------------------------------------------------------------ escritura
+
+    /** Registra un rol con sus permisos (HU-01 · FR-001, FR-002, FR-015). */
+    async crear(datos = {}) {
+        const validador = new Validador()
+            .texto('nombreRol', datos.nombreRol, { min: 3, max: 40 })
+            .texto('descripcion', datos.descripcion, { obligatorio: false, max: 120 })
+            .enLista('estado', datos.estado, ESTADOS, { obligatorio: false });
+        const idsPermiso = this.#leerPermisos(validador, datos.permisos);
+        validador.validar();
+
+        const nombreRol = normalizarNombre(datos.nombreRol);
+        await this.#verificarNombreUnico(nombreRol);
+        await this.#verificarPermisosExisten(idsPermiso);
+
+        const idRol = await db.transaccion(async (tx) => {
+            const id = await rolModel.crear(
+                { nombreRol, descripcion: limpio(datos.descripcion), estado: mayusculas(datos.estado) || 'ACTIVO' },
+                tx
+            );
+            await permisoModel.reemplazarDeRol(id, idsPermiso, tx);
+            return id;
+        });
+        return this.obtenerDetalle(idRol);
+    }
+
+    /**
+     * Edita nombre, descripción y (opcional) la lista completa de permisos (HU-02 · FR-003..FR-005).
+     * Bloqueo optimista: `updatedAt` debe ser la versión leída al abrir el formulario (FR-004).
+     */
+    async actualizar(idRol, datos = {}) {
+        const validador = new Validador()
+            .texto('nombreRol', datos.nombreRol, { min: 3, max: 40 })
+            .texto('descripcion', datos.descripcion, { obligatorio: false, max: 120 })
+            .fechaHoraIso('updatedAt', datos.updatedAt);
+        const idsPermiso = datos.permisos === undefined ? null : this.#leerPermisos(validador, datos.permisos);
+        validador.validar();
+
+        const actual = await this.obtenerPorId(idRol);
+        this.#exigirActivo(actual, 'No se puede editar un rol inactivo');
+
+        const nombreRol = normalizarNombre(datos.nombreRol);
+        if (actual.esBase && nombreRol !== actual.nombreRol) {
+            throw new ErrorNegocio(409, 'ROL_BASE', 'No se puede cambiar el nombre de un rol base', {
+                nombreRol: 'Los roles base conservan su nombre',
+            });
+        }
+        await this.#verificarNombreUnico(nombreRol, idRol);
+        if (idsPermiso) {
+            const permisos = await this.#verificarPermisosExisten(idsPermiso);
+            this.#verificarProtegidos(actual, permisos);
+        }
+
+        await db.transaccion(async (tx) => {
+            const filas = await rolModel.actualizarConVersion(
+                idRol,
+                { nombreRol, descripcion: limpio(datos.descripcion) },
+                new Date(datos.updatedAt),
+                tx
+            );
+            if (filas === 0) this.#lanzarDesactualizado();
+            if (idsPermiso) await permisoModel.reemplazarDeRol(idRol, idsPermiso, tx);
+        });
+        return this.obtenerDetalle(idRol);
+    }
+
+    /**
+     * Activa o inactiva un rol (HU-06 · FR-009..FR-011).
+     * Al inactivarlo inactiva sus usuarios activos en la misma transacción (RN-03);
+     * al activarlo los usuarios NO se reactivan (HU-06 esc. 2).
+     */
+    async cambiarEstado(idRol, datos = {}) {
+        new Validador().enLista('estado', datos.estado, ESTADOS).validar();
+        const estado = mayusculas(datos.estado);
+
+        const actual = await this.obtenerPorId(idRol);
+        if (actual.esBase && estado === 'INACTIVO') {
+            throw new ErrorNegocio(409, 'ROL_BASE', 'No se puede inactivar un rol base');
+        }
+        if (actual.estado === estado) {
+            throw new ErrorNegocio(409, 'MISMO_ESTADO', `El rol ya está ${estado.toLowerCase()}`);
+        }
+
+        const usuariosInactivados = await db.transaccion(async (tx) => {
+            await rolModel.cambiarEstado(idRol, estado, tx);
+            return estado === 'INACTIVO' ? rolModel.inactivarUsuarios(idRol, tx) : 0;
+        });
+        return { rol: await this.obtenerPorId(idRol), usuariosInactivados };
+    }
+
+    /** Reemplaza el conjunto completo de permisos del rol (HU-08 · FR-014, FR-015, RN-04). */
+    async reemplazarPermisos(idRol, datos = {}) {
+        const validador = new Validador().fechaHoraIso('updatedAt', datos.updatedAt, { obligatorio: false });
+        const idsPermiso = this.#leerPermisos(validador, datos.permisos);
+        validador.validar();
+
+        const actual = await this.obtenerPorId(idRol);
+        this.#exigirActivo(actual, 'No se pueden cambiar los permisos de un rol inactivo');
+        const permisos = await this.#verificarPermisosExisten(idsPermiso);
+        this.#verificarProtegidos(actual, permisos);
+
+        await db.transaccion(async (tx) => {
+            const version = datos.updatedAt ? new Date(datos.updatedAt) : null;
+            const filas = await rolModel.tocar(idRol, version, tx);
+            if (filas === 0) this.#lanzarDesactualizado();
+            await permisoModel.reemplazarDeRol(idRol, idsPermiso, tx);
+        });
+        return this.listarPermisos(idRol);
+    }
+
+    // ------------------------------------------------------------------ validaciones
+
+    /** Lee la lista de ids de permiso; los errores van al validador (RN-02, FR-015). */
+    #leerPermisos(validador, permisos) {
+        if (!Array.isArray(permisos) || permisos.length === 0) {
+            validador.agregar('permisos', 'Seleccione al menos un permiso');
+            return [];
+        }
+        const ids = [...new Set(permisos.map(Number))];
+        if (ids.some((id) => !Number.isInteger(id) || id <= 0)) {
+            validador.agregar('permisos', 'Ids de permiso inválidos');
+            return [];
+        }
+        return ids;
+    }
+
+    async #verificarPermisosExisten(ids) {
+        const encontrados = await permisoModel.buscarPorIds(ids);
+        if (encontrados.length !== ids.length) {
+            const existentes = new Set(encontrados.map((p) => p.idPermiso));
+            const faltan = ids.filter((id) => !existentes.has(id));
+            throw new ErrorNegocio(422, 'PERMISO_NO_EXISTE', `No existen los permisos: ${faltan.join(', ')}`, {
+                permisos: 'Hay permisos que no existen',
+            });
+        }
+        return encontrados;
+    }
+
+    async #verificarNombreUnico(nombreRol, idExcluir = 0) {
+        if (await rolModel.buscarPorNombre(nombreRol, idExcluir)) {
+            throw new ErrorNegocio(409, 'ROL_DUPLICADO', 'Ya existe un rol con ese nombre', { nombreRol: 'Ya existe' });
+        }
+    }
+
+    /** RN-04: el ADMINISTRADOR no puede quedar sin ninguno de los permisos roles.*. */
+    #verificarProtegidos(rol, permisosResultantes) {
+        if (!rol.esBase || rol.nombreRol !== ROL_PROTEGIDO) return;
+        const nombres = new Set(permisosResultantes.map((p) => p.nombre));
+        const faltan = PERMISOS_PROTEGIDOS.filter((p) => !nombres.has(p));
+        if (faltan.length > 0) {
+            throw new ErrorNegocio(
+                409,
+                'PERMISO_PROTEGIDO',
+                'El rol ADMINISTRADOR debe conservar los permisos de administración de roles',
+                { permisos: faltan }
+            );
+        }
+    }
+
+    /** HU-03 esc. 2: un rol inactivo solo admite Ver y Activar. */
+    #exigirActivo(rol, mensaje) {
+        if (rol.estado !== 'ACTIVO') {
+            throw new ErrorNegocio(409, 'ROL_INACTIVO', mensaje);
+        }
+    }
+
+    #lanzarDesactualizado() {
+        throw new ErrorNegocio(
+            409,
+            'DATOS_DESACTUALIZADOS',
+            'El rol fue modificado por otro usuario; recargue los datos antes de guardar'
+        );
+    }
 }
 
 module.exports = new RolService();
 module.exports.ROLES_BASE = ROLES_BASE;
+module.exports.PERMISOS_PROTEGIDOS = PERMISOS_PROTEGIDOS;
