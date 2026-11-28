@@ -13,7 +13,7 @@ TOKEN=$(curl -s -X POST -H "Content-Type: application/json" \
 curl -H "Authorization: Bearer $TOKEN" "http://localhost:3000/api/v1/tratamientos?q=resina&precioMax=200000"
 ```
 
-## Resultados esperados
+## Resultados esperados (verificados el 2026-11-28 contra el servidor real)
 
 | Caso | Resultado |
 |---|---|

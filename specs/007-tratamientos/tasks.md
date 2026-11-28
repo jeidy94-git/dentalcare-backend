@@ -123,12 +123,12 @@
 
 ## Fase 4: Cierre y verificación
 
-- [ ] T025 Eliminar `legacy/services/servicio.js` y `legacy/models/Servicio.js` y actualizar `legacy/README.md` · `BACKEND/legacy/` · R-08
-- [ ] T026 Agregar a Postman la carpeta «007 - Tratamientos», con éxito y errores 401/403/404/409/422 de cada historia, y correr `npm run test:postman` sin fallos · `BACKEND/scripts/generar-postman.js`, `postman/` · C8
-- [ ] T027 [P] Agregar al README los endpoints de tratamientos y anotar `exigirActivo` y `usos` para las specs 008 y 010 · `README.md`
-- [ ] T028 [P] Ejecutar `quickstart.md` contra el servidor real y `dentalcare_dev` · `specs/007-tratamientos/quickstart.md`
-- [ ] T029 `npm run test:coverage` en verde; RN-12 y RN-13 con caso de éxito y de rechazo · `BACKEND/`
-- [ ] T030 `/speckit.analyze`: FR-001..007 con tarea y prueba; escenarios HU-50..55; sin SQL fuera de `models/` · `specs/007-tratamientos/`
+- [X] T025 Eliminar `legacy/services/servicio.js` y `legacy/models/Servicio.js` y actualizar `legacy/README.md` · `BACKEND/legacy/` · R-08
+- [X] T026 Agregar a Postman la carpeta «007 - Tratamientos», con éxito y errores 401/403/404/409/422 de cada historia, y correr `npm run test:postman` sin fallos · `BACKEND/scripts/generar-postman.js`, `postman/` · C8
+- [X] T027 [P] Agregar al README los endpoints de tratamientos y anotar `exigirActivo` y `usos` para las specs 008 y 010 · `README.md`
+- [X] T028 [P] Ejecutar `quickstart.md` contra el servidor real y `dentalcare_dev` · `specs/007-tratamientos/quickstart.md`
+- [X] T029 `npm run test:coverage` en verde; RN-12 y RN-13 con caso de éxito y de rechazo · `BACKEND/`
+- [X] T030 `/speckit.analyze`: FR-001..007 con tarea y prueba; escenarios HU-50..55; sin SQL fuera de `models/` · `specs/007-tratamientos/`
 - [ ] T031 Abrir el PR `feature/007-tratamientos` → `develop` con la trazabilidad HU/RF **cuando se fusione el PR #3** (research R-09), para que solo muestre los commits de la 007 · GitHub
 
 ---
@@ -152,3 +152,17 @@ Fase 1 (T001–T008) ──> US1 ──> US5 ──> US3   (MVP P1)
 | FR-003 | T017–T019 | | FR-007 | T020–T021 |
 | FR-004 | T014–T016 | | RN-12 / SC-002 | T001, T009, T014, T017 |
 | RN-13 | T004–T005, T022–T023 | | | |
+
+## Resultado de la verificación (2026-11-28)
+
+- **Jest** (T029): 310 pruebas en verde. Las de las specs 001, 002 y 003 siguen intactas, también las de pendientes después de extraer la fábrica.
+- **Cobertura**: `tratamiento.service`, `tratamiento.model`, controlador, rutas y `registro-verificadores` al 100 % de líneas. El global de `src/` es 96 %.
+- **Newman** (T026): La colección tiene 141 peticiones (001: 45, 002: 45, 003: 26, 007: 25) y pasa con 494 aserciones y 0 fallos.
+  - El 409 `TRATAMIENTO_EN_USO` necesita citas o cobros, así que por ahora solo lo cubre Jest con un verificador simulado.
+- **Guía rápida** (T028): Los 7 casos de `quickstart.md` se verificaron contra el servidor real y `dentalcare_dev`, con login real del administrador y del recepcionista.
+- **Análisis de consistencia** (T030):
+  - FR-001..007, RN-12, RN-13 y SC-002 tienen tarea **y** prueba con su ID en el nombre.
+  - Los 12 escenarios de HU-50..HU-55 tienen prueba.
+  - No hay SQL fuera de `models/` ni referencias a la tabla v2 `SERVICIO`.
+- **Constitución**: Sin excepciones nuevas.
+- **T031 (PR)**: En espera hasta que el equipo fusione el PR #3 en `develop` (research R-09).

@@ -105,6 +105,18 @@
     {
       "key": "idRegistrado",
       "value": ""
+    },
+    {
+      "key": "idTratamiento",
+      "value": ""
+    },
+    {
+      "key": "updatedAtTratamiento",
+      "value": ""
+    },
+    {
+      "key": "updatedAtTratamientoViejo",
+      "value": ""
     }
   ],
   "item": [
@@ -4003,6 +4015,841 @@
                     "exec": [
                       "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
                       "pm.test('error.code = TOKEN_REQUERIDO', () => pm.expect(pm.response.json().error.code).to.eql('TOKEN_REQUERIDO'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "007 - Tratamientos",
+      "description": "Spec 007 · HU-50..HU-55 · contrato: specs/007-tratamientos/contracts/tratamientos.api.md",
+      "item": [
+        {
+          "name": "Seguridad (401 · 403)",
+          "description": "Permisos por actor (research R-05): la recepción solo consulta.",
+          "item": [
+            {
+              "name": "401 · sin token",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/tratamientos"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('error.code = TOKEN_REQUERIDO', () => pm.expect(pm.response.json().error.code).to.eql('TOKEN_REQUERIDO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · paciente sin tratamientos.ver",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · recepcionista sin tratamientos.crear",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Resina en una superficie\",\n  \"precio\": 120000,\n  \"descripcion\": \"Resina fotocurable en una cara\",\n  \"duracionMin\": 45\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-50 · Crear un tratamiento",
+          "description": "RF-TRT-01 · RF-TRT-02 · RN-12",
+          "item": [
+            {
+              "name": "201 · «Resina en una superficie», $ 120.000, 45 min",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Resina en una superficie\",\n  \"precio\": 120000,\n  \"descripcion\": \"Resina fotocurable en una cara\",\n  \"duracionMin\": 45\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('activo y con precio numérico', () => { pm.expect(d.estado).to.eql('ACTIVO'); pm.expect(d.precio).to.eql(120000); });",
+                      "pm.collectionVariables.set('idTratamiento', d.idTratamiento);",
+                      "pm.collectionVariables.set('updatedAtTratamiento', d.updatedAt);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · nombre ya registrado (sin importar mayúsculas)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"RESINA EN UNA SUPERFICIE\",\n  \"precio\": 120000,\n  \"descripcion\": \"Resina fotocurable en una cara\",\n  \"duracionMin\": 45\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = TRATAMIENTO_DUPLICADO', () => pm.expect(pm.response.json().error.code).to.eql('TRATAMIENTO_DUPLICADO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · precio menor a $ 1.000 (RN-12)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Sellante\",\n  \"precio\": 999,\n  \"descripcion\": \"Resina fotocurable en una cara\",\n  \"duracionMin\": 45\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));",
+                      "pm.test('señala el precio', () => pm.expect(pm.response.json().error.details).to.have.property('precio'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · duración fuera de 15–240 min",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Cirugía larga\",\n  \"precio\": 120000,\n  \"descripcion\": \"Resina fotocurable en una cara\",\n  \"duracionMin\": 300\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-54 / HU-55 · Listar y buscar",
+          "description": "RF-TRT-06 · RF-TRT-07",
+          "item": [
+            {
+              "name": "200 · listado (recepcionista)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('7 tratamientos paginados', () => pm.expect(pm.response.json().meta).to.eql({ page: 1, limit: 10, total: 7 }));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · solo inactivos",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos?estado=inactivo"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('tratamientos: Blanqueamiento en consultorio', () => pm.expect(pm.response.json().data.map(t => t.nombre)).to.eql([\"Blanqueamiento en consultorio\"]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · detalle para editar",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos/{{idTratamiento}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('datos actuales', () => pm.expect(pm.response.json().data.nombre).to.eql('Resina en una superficie'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · «resina» hasta $ 200.000",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos?q=resina&precioMax=200000"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('tratamientos: Resina en una superficie, Resina estética', () => pm.expect(pm.response.json().data.map(t => t.nombre)).to.eql([\"Resina en una superficie\",\"Resina estética\"]));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · rango sin resultados",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos?precioMin=2000000"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('data vacía y total 0', () => { const b = pm.response.json(); pm.expect(b.data).to.eql([]); pm.expect(b.meta.total).to.eql(0); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · precioMin mayor que precioMax",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos?precioMin=300000&precioMax=100000"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 · tratamiento inexistente",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos/999"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                      "pm.test('error.code = TRATAMIENTO_NO_EXISTE', () => pm.expect(pm.response.json().error.code).to.eql('TRATAMIENTO_NO_EXISTE'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · id no numérico",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos/abc"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-51 · Editar un tratamiento",
+          "description": "RF-TRT-03 · RN-12",
+          "item": [
+            {
+              "name": "200 · nuevo precio con la versión leída",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos/{{idTratamiento}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Resina en una superficie\",\n  \"precio\": 125000,\n  \"descripcion\": \"Resina fotocurable en una cara\",\n  \"duracionMin\": 45,\n  \"updatedAt\": \"{{updatedAtTratamiento}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('precio actualizado', () => pm.expect(d.precio).to.eql(125000));",
+                      "pm.collectionVariables.set('updatedAtTratamientoViejo', pm.collectionVariables.get('updatedAtTratamiento'));",
+                      "pm.collectionVariables.set('updatedAtTratamiento', d.updatedAt);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · formulario desactualizado",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos/{{idTratamiento}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Resina en una superficie\",\n  \"precio\": 130000,\n  \"descripcion\": \"Resina fotocurable en una cara\",\n  \"duracionMin\": 45,\n  \"updatedAt\": \"{{updatedAtTratamientoViejo}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = DATOS_DESACTUALIZADOS', () => pm.expect(pm.response.json().error.code).to.eql('DATOS_DESACTUALIZADOS'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · nombre de otro tratamiento",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos/{{idTratamiento}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Resina estética\",\n  \"precio\": 120000,\n  \"descripcion\": \"Resina fotocurable en una cara\",\n  \"duracionMin\": 45,\n  \"updatedAt\": \"{{updatedAtTratamiento}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = TRATAMIENTO_DUPLICADO', () => pm.expect(pm.response.json().error.code).to.eql('TRATAMIENTO_DUPLICADO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · precio menor a $ 1.000",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos/{{idTratamiento}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Resina en una superficie\",\n  \"precio\": 500,\n  \"descripcion\": \"Resina fotocurable en una cara\",\n  \"duracionMin\": 45,\n  \"updatedAt\": \"{{updatedAtTratamiento}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-52 · Cambiar el estado",
+          "description": "RF-TRT-04 · RN-12",
+          "item": [
+            {
+              "name": "200 · desactivar",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos/{{idTratamiento}}/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"inactivo\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('INACTIVO', () => pm.expect(pm.response.json().data.estado).to.eql('INACTIVO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · mismo estado",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos/{{idTratamiento}}/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"INACTIVO\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = MISMO_ESTADO', () => pm.expect(pm.response.json().error.code).to.eql('MISMO_ESTADO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · activar el blanqueamiento",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos/6/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"ACTIVO\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('ACTIVO', () => pm.expect(pm.response.json().data.estado).to.eql('ACTIVO'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-53 · Eliminar un tratamiento",
+          "description": "RF-TRT-05 · RN-13. El 409 TRATAMIENTO_EN_USO necesita citas o cobros (specs 008/010); por ahora se prueba en Jest con un verificador simulado.",
+          "item": [
+            {
+              "name": "403 · recepcionista sin tratamientos.eliminar",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos/{{idTratamiento}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · eliminar uno nunca usado",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos/{{idTratamiento}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('data = { eliminado: true }', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 · ya no existe",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos/{{idTratamiento}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                      "pm.test('error.code = TRATAMIENTO_NO_EXISTE', () => pm.expect(pm.response.json().error.code).to.eql('TRATAMIENTO_NO_EXISTE'));"
                     ]
                   }
                 }

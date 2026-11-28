@@ -73,7 +73,7 @@ Verificación: `GET http://localhost:3000/api/v1/health`.
 
 ## Pruebas de API con Postman y Newman (C8)
 
-En [`postman/`](postman/) están la colección `DentalCare.postman_collection.json` y el entorno `DentalCare.postman_environment.json`. Cada spec tiene su carpeta (`001 - Roles y Permisos`, `002 - Gestión de Usuarios`, `003 - Gestión de Acceso`) con los casos de éxito y de error (400, 401, 403, 404, 409 y 422). Todas las respuestas se validan contra el contrato C3.
+En [`postman/`](postman/) están la colección `DentalCare.postman_collection.json` y el entorno `DentalCare.postman_environment.json`. Cada spec tiene su carpeta (`001 - Roles y Permisos`, `002 - Gestión de Usuarios`, `003 - Gestión de Acceso`, `007 - Tratamientos`) con los casos de éxito y de error (400, 401, 403, 404, 409 y 422). Todas las respuestas se validan contra el contrato C3.
 
 La colección **se genera** con `npm run postman:generar` desde `BACKEND/scripts/generar-postman.js`: cada spec agrega allí su carpeta y no se edita el JSON a mano.
 
@@ -175,6 +175,27 @@ Contrato completo en [`specs/003-gestion-acceso/contracts/acceso.api.md`](specs/
 | POST | `/api/v1/auth/logout` | token | HU-22 |
 | POST | `/api/v1/auth/recuperar` (respuesta siempre genérica) | pública | HU-23 |
 | POST | `/api/v1/auth/restablecer` | pública (con el token del correo) | HU-23 |
+
+### Spec 007: Tratamientos
+
+Contrato completo en [`specs/007-tratamientos/contracts/tratamientos.api.md`](specs/007-tratamientos/contracts/tratamientos.api.md).
+
+| Método | Ruta | Permiso | HU |
+|---|---|---|---|
+| GET | `/api/v1/tratamientos?page&limit&q&estado&precioMin&precioMax` | `tratamientos.ver` | HU-54, HU-55 |
+| GET | `/api/v1/tratamientos/:id` | `tratamientos.ver` | HU-51 |
+| POST | `/api/v1/tratamientos` | `tratamientos.crear` | HU-50 |
+| PUT | `/api/v1/tratamientos/:id` (requiere `updatedAt`) | `tratamientos.editar` | HU-51 |
+| PATCH | `/api/v1/tratamientos/:id/estado` | `tratamientos.cambiar_estado` | HU-52 |
+| DELETE | `/api/v1/tratamientos/:id` | `tratamientos.eliminar` | HU-53 |
+
+**Reglas:**
+- **Precio**: En COP como número, mínimo $ 1.000 y con hasta 2 decimales (RN-12). El nombre es único.
+- **Eliminar**: Un tratamiento usado no se elimina → 409 `TRATAMIENTO_EN_USO` con `sugerencia: 'desactivar'` (RN-13).
+
+**Para las specs 008 (citas) y 010 (cobros):**
+- Antes de crear una cita o un cobro, llamar a `tratamientoService.exigirActivo(idTratamiento)`, que rechaza los inactivos con 409 `TRATAMIENTO_INACTIVO`.
+- Registrar el uso con `tratamientoService.usos.registrar('citas' | 'cobros', fn)` para que HU-53 lo detecte.
 
 ## Contrato de respuesta (C3)
 
