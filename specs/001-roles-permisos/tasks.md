@@ -225,7 +225,7 @@
 - [X] T050 [P] Ejecutar paso a paso `quickstart.md` contra `dentalcare_dev` y corregir lo que no coincida · `specs/001-roles-permisos/quickstart.md`
 - [X] T051 `npm run test:coverage` con todas las pruebas en verde; cada RN-01..04 con su caso de éxito y de rechazo · `BACKEND/`
 - [X] T052 `/speckit.analyze`: comprobar que cada FR-001..019 está cubierto por al menos una tarea y una prueba; sin violaciones de la constitución · `specs/001-roles-permisos/`
-- [ ] T053 Abrir el PR `feature/001-roles-permisos` → `develop` con la trazabilidad HU/RF y la revisión de otro integrante (constitución, Gitflow)
+- [X] T053 Abrir el PR `feature/001-roles-permisos` → `develop` con la trazabilidad HU/RF y la revisión de otro integrante (constitución, Gitflow)
 
 ---
 
