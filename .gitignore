@@ -1,0 +1,12 @@
+# Dependencias y secretos
+node_modules/
+.env
+
+# Pruebas
+coverage/
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.vscode/
+*.log

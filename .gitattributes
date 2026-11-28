@@ -1,0 +1,8 @@
+# Finales de línea LF en el repositorio para todo el equipo
+* text=auto eol=lf
+
+# Binarios
+*.docx binary
+*.png binary
+*.jpg binary
+*.ico binary
