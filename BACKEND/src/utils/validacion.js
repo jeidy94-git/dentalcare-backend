@@ -119,6 +119,32 @@ class Validador {
         return this;
     }
 
+    /** Identificador de ruta (:id): entero positivo, siempre obligatorio. */
+    idPositivo(campo, valor) {
+        const texto = String(valor ?? '').trim();
+        if (!/^[1-9]\d{0,9}$/.test(texto) || Number(texto) > 2147483647) {
+            this.#errores[campo] = 'Debe ser un identificador numérico válido';
+        }
+        return this;
+    }
+
+    /**
+     * Fecha y hora ISO-8601 con zona (p. ej. 2026-11-27T10:00:00.000-05:00 o ...Z).
+     * La usa el bloqueo optimista (updatedAt).
+     */
+    fechaHoraIso(campo, valor, { obligatorio = true } = {}) {
+        if (this.#vacio(valor)) {
+            if (obligatorio) this.#errores[campo] = 'Obligatorio';
+            return this;
+        }
+        const texto = String(valor).trim();
+        const formato = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/;
+        if (!formato.test(texto) || Number.isNaN(new Date(texto).getTime())) {
+            this.#errores[campo] = 'Use fecha y hora ISO-8601 con zona (YYYY-MM-DDTHH:MM:SS.sssZ)';
+        }
+        return this;
+    }
+
     /** Agrega un error personalizado. */
     agregar(campo, mensaje) {
         this.#errores[campo] = mensaje;
