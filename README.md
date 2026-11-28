@@ -69,6 +69,20 @@ Verificación: `GET http://localhost:3000/api/v1/health`.
 | `npm run test:integration` | Solo integración (necesitan MySQL) |
 | `npm run test:coverage` | Todas las pruebas con reporte de cobertura |
 
+## Pruebas de API con Postman y Newman (C8)
+
+En [`postman/`](postman/) están la colección `DentalCare.postman_collection.json` y el entorno `DentalCare.postman_environment.json`. Cada spec tiene su carpeta (`001 - Roles y Permisos`) con los casos de éxito y de error (400, 401, 403, 404, 409 y 422). Todas las respuestas se validan contra el contrato C3.
+
+```bash
+cd BACKEND
+npm run test:postman     # recrea dentalcare_test, levanta la API y corre la colección con Newman
+```
+
+**En la app de Postman:**
+1. Importe los dos archivos.
+2. En el entorno, ponga en `jwtSecret` el valor de `JWT_SECRET` de `BACKEND/.env`. **No suba ese valor a Git.** La colección firma los tokens sola en cada petición.
+3. Ejecute `npm run db:cargar` antes de correrla: las carpetas dependen de la semilla y van en orden.
+
 ## Autenticación
 
 - **Cabecera**: Todas las rutas de negocio exigen `Authorization: Bearer <jwt>` y un permiso `modulo.accion` (por ejemplo, `roles.crear`).

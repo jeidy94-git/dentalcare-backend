@@ -285,3 +285,7 @@ Fase 1 (T001–T004) ──> Fase 2 (T005–T018) ──> US1 ──> US2 ──
   - No hay SQL fuera de `models/`.
   - Hallazgo corregido: FR-009 no aparecía en el nombre de ninguna prueba.
 - **Excepciones a la constitución**: Las 2 justificadas en `plan.md` (`GET /permisos` sin paginar y validador propio). No hay violaciones críticas.
+- **Colección Postman (C8)**: `postman/DentalCare.postman_collection.json`, carpeta `001 - Roles y Permisos`.
+  - 45 peticiones con casos de éxito y de error (400, 401, 403, 404, 409 y 422).
+  - `npm run test:postman` ejecuta la colección con Newman: 150 aserciones y 0 fallos.
+  - El 409 `ROL_CON_USUARIOS` necesita asignar usuarios a un rol (spec 002), así que por ahora solo lo cubre Jest.
