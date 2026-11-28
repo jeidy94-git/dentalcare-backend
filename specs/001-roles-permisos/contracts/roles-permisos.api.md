@@ -73,7 +73,7 @@ Registra un rol (HU-01 · FR-001, FR-002, FR-015). Permiso: `roles.crear`.
 { "nombreRol": "Auxiliar", "descripcion": "≤120", "estado": "ACTIVO", "permisos": [31, 32] }
 ```
 
-`estado` es opcional y vale `ACTIVO` por defecto.
+`estado` es opcional y vale `ACTIVO` por defecto. `nombreRol` se guarda sin espacios a los lados y en MAYÚSCULAS, como los roles base («Auxiliar» → `AUXILIAR`); la unicidad no distingue mayúsculas.
 
 - **201**: El detalle del rol, igual que en GET /roles/:id.
 - **409**: `ROL_DUPLICADO` («Ya existe un rol con ese nombre»), con `details: { nombreRol }`.

@@ -221,10 +221,10 @@
 
 ## Fase 5: Cierre y verificación
 
-- [ ] T049 [P] Actualizar el README: endpoints de roles y permisos, bases `dentalcare_dev`/`dentalcare_test` y cómo firmar un token mientras no exista el login · `README.md`
-- [ ] T050 [P] Ejecutar paso a paso `quickstart.md` contra `dentalcare_dev` y corregir lo que no coincida · `specs/001-roles-permisos/quickstart.md`
-- [ ] T051 `npm run test:coverage` con todas las pruebas en verde; cada RN-01..04 con su caso de éxito y de rechazo · `BACKEND/`
-- [ ] T052 `/speckit.analyze`: comprobar que cada FR-001..019 está cubierto por al menos una tarea y una prueba; sin violaciones de la constitución · `specs/001-roles-permisos/`
+- [X] T049 [P] Actualizar el README: endpoints de roles y permisos, bases `dentalcare_dev`/`dentalcare_test` y cómo firmar un token mientras no exista el login · `README.md`
+- [X] T050 [P] Ejecutar paso a paso `quickstart.md` contra `dentalcare_dev` y corregir lo que no coincida · `specs/001-roles-permisos/quickstart.md`
+- [X] T051 `npm run test:coverage` con todas las pruebas en verde; cada RN-01..04 con su caso de éxito y de rechazo · `BACKEND/`
+- [X] T052 `/speckit.analyze`: comprobar que cada FR-001..019 está cubierto por al menos una tarea y una prueba; sin violaciones de la constitución · `specs/001-roles-permisos/`
 - [ ] T053 Abrir el PR `feature/001-roles-permisos` → `develop` con la trazabilidad HU/RF y la revisión de otro integrante (constitución, Gitflow)
 
 ---
@@ -268,3 +268,20 @@ Fase 1 (T001–T004) ──> Fase 2 (T005–T018) ──> US1 ──> US2 ──
 | FR-009 | T027–T030 | | FR-018 | T047–T048 |
 | FR-019 (RN-04) | T023, T031, T044 | | RNF-SEG-04 / SC-002 | T012–T015 |
 | RN-01..04 | T005, T019, T023, T027, T031, T041, T044 | | | |
+
+## Resultado de la verificación (2026-11-27)
+
+- **Pruebas** (T051): 123 en verde (unitarias + integración contra MySQL 8.0.36).
+- **Cobertura del código de la spec**:
+  - Controladores, rutas y `autorizar`: 100 %.
+  - `rol.service`: 95 %.
+  - Modelos: 96 % de líneas.
+- **Guía rápida** (T050): los 7 casos de `quickstart.md` se verificaron contra el servidor real y `dentalcare_dev`.
+  - Se agregó `npm run db:cargar`, porque el cliente `mysql` no estaba en el PATH.
+  - El script protege la base v2 `dentalcare_bd`.
+- **Análisis de consistencia** (T052):
+  - FR-001..019, RN-01..04, SC-002 y RNF-SEG-04 tienen tarea **y** prueba con su ID en el nombre.
+  - Los 25 escenarios de aceptación HU-01..HU-10 tienen prueba.
+  - No hay SQL fuera de `models/`.
+  - Hallazgo corregido: FR-009 no aparecía en el nombre de ninguna prueba.
+- **Excepciones a la constitución**: Las 2 justificadas en `plan.md` (`GET /permisos` sin paginar y validador propio). No hay violaciones críticas.

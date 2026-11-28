@@ -32,21 +32,30 @@ Sistema de gestión del consultorio odontológico. Monolito **Node.js 20 + Expre
 Requisitos: Node.js 20 o superior y MySQL 8.
 
 ```bash
-# 1. Base de datos
-mysql -u root -p < schema.sql
-mysql -u root -p dentalcare_bd < seed.sql
+# 1. Variables de entorno
+cp .env.example BACKEND/.env      # complete los valores; DB_NAME=dentalcare_dev
 
-# 2. Variables de entorno
-cp .env.example BACKEND/.env      # y complete los valores
-
-# 3. Backend
+# 2. Dependencias y base de datos
 cd BACKEND
 npm install
+npm run db:cargar                 # crea dentalcare_dev y carga schema.sql + seed.sql
+
+# 3. Servidor
 npm run dev                       # desarrollo (se reinicia al guardar)
 npm start                         # producción
 ```
 
 Verificación: `GET http://localhost:3000/api/v1/health`.
+
+### Bases de datos
+
+| Base | Uso |
+|---|---|
+| `dentalcare_dev` | Desarrollo (`DB_NAME` en `BACKEND/.env`). `npm run db:cargar` la reinicia con la semilla. |
+| `dentalcare_test` | Pruebas de integración. Jest la recrea sola; nunca usa la de desarrollo. |
+| `dentalcare_bd` | Base v2 anterior, con datos. **Protegida**: `db:cargar` se niega a tocarla. |
+
+`schema.sql` borra y vuelve a crear sus tablas: ejecútelo solo sobre una base que pueda reiniciar.
 
 ## Scripts (en `BACKEND/`)
 
@@ -54,8 +63,43 @@ Verificación: `GET http://localhost:3000/api/v1/health`.
 |---|---|
 | `npm start` | Inicia el servidor |
 | `npm run dev` | Inicia con recarga automática (`node --watch`) |
-| `npm test` | Ejecuta las pruebas con Jest |
-| `npm run test:coverage` | Pruebas con reporte de cobertura |
+| `npm run db:cargar` | Carga `schema.sql` + `seed.sql` en `DB_NAME` (sin necesitar el cliente `mysql`) |
+| `npm test` | Todas las pruebas (unitarias + integración contra `dentalcare_test`) |
+| `npm run test:unit` | Solo unitarias (no necesitan MySQL) |
+| `npm run test:integration` | Solo integración (necesitan MySQL) |
+| `npm run test:coverage` | Todas las pruebas con reporte de cobertura |
+
+## Autenticación
+
+- **Cabecera**: Todas las rutas de negocio exigen `Authorization: Bearer <jwt>` y un permiso `modulo.accion` (por ejemplo, `roles.crear`).
+- **Permisos en cada petición**: Se leen de la base de datos en cada petición, así que retirar un permiso surte efecto de inmediato.
+- **Errores**: Sin token o con un token inválido → 401. Sin el permiso → 403.
+
+Mientras no exista el login (spec 003), se puede firmar un token de prueba (`sub` = `id_usuario`; 1 es el administrador de la semilla):
+
+```bash
+cd BACKEND
+node -e "require('dotenv').config({quiet:true});console.log(require('jsonwebtoken').sign({sub:1},process.env.JWT_SECRET,{expiresIn:'1h'}))"
+```
+
+## Endpoints
+
+### Spec 001: Roles y permisos
+
+Contrato completo en [`specs/001-roles-permisos/contracts/roles-permisos.api.md`](specs/001-roles-permisos/contracts/roles-permisos.api.md).
+
+| Método | Ruta | Permiso | HU |
+|---|---|---|---|
+| GET | `/api/v1/roles?page&limit&q&estado` | `roles.ver` | HU-03, HU-05 |
+| POST | `/api/v1/roles` | `roles.crear` | HU-01 |
+| GET | `/api/v1/roles/:id` | `roles.ver` | HU-02, HU-04 |
+| PUT | `/api/v1/roles/:id` (requiere `updatedAt`) | `roles.editar` | HU-02 |
+| PATCH | `/api/v1/roles/:id/estado` | `roles.cambiar_estado` | HU-06 |
+| DELETE | `/api/v1/roles/:id` | `roles.eliminar` | HU-07 |
+| GET | `/api/v1/permisos` | `roles.ver` | HU-08 |
+| GET | `/api/v1/roles/:id/permisos` | `roles.ver` | HU-10 |
+| PUT | `/api/v1/roles/:id/permisos` | `roles.editar` | HU-08 |
+| DELETE | `/api/v1/roles/:id/permisos/:idPermiso` | `roles.editar` | HU-09 |
 
 ## Contrato de respuesta (C3)
 

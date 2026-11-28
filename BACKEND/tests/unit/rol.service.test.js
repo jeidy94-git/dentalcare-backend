@@ -177,7 +177,7 @@ describe('US2 · actualizar (HU-02)', () => {
 
 // ---------------------------------------------------------------- US6 · HU-06
 describe('US6 · cambiarEstado (HU-06)', () => {
-    test('HU-06 esc.1 / RN-03 / FR-010: inactivar un rol con 3 usuarios los inactiva en la misma transacción', async () => {
+    test('HU-06 esc.1 / RN-03 / FR-009 / FR-010: inactivar un rol con 3 usuarios los inactiva en la misma transacción', async () => {
         rolModel.inactivarUsuarios.mockResolvedValue(3);
         const r = await rolService.cambiarEstado(5, { estado: 'inactivo' });
         expect(rolModel.cambiarEstado).toHaveBeenCalledWith(5, 'INACTIVO', TX);

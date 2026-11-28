@@ -165,7 +165,7 @@ describe('US6 · PATCH /roles/:id/estado (HU-06)', () => {
     const estadosUsuarios = async () =>
         (await db.ejecutarConsulta('SELECT estado FROM USUARIO WHERE id_rol = ?', [AUXILIAR])).map((f) => f.estado);
 
-    test('HU-06 esc.1 / RN-03: inactivar un rol con 3 usuarios inactiva rol y usuarios', async () => {
+    test('HU-06 esc.1 / RN-03 / FR-009 / FR-010: totalUsuariosActivos para confirmar e inactivar rol y usuarios', async () => {
         const detalle = (await api.get(`/roles/${AUXILIAR}`)).body.data;
         expect(detalle.totalUsuariosActivos).toBe(3); // dato para el mensaje de confirmación (FR-010)
 
