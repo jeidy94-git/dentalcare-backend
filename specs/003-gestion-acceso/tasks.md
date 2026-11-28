@@ -124,15 +124,15 @@
 
 ## Fase 4: Cierre y verificación
 
-- [ ] T031 Eliminar de `legacy/` `services/acceso.js`, `services/logAuditoria.js`, `models/PasswordReset.js` y `models/LogAuditoria.js`, y actualizar `legacy/README.md` · `BACKEND/legacy/` · R-09
-- [ ] T032 Agregar a Postman la carpeta «003 - Gestión de Acceso», con éxito y errores 401/403/409/422/429 de cada historia, y correr `npm run test:postman` sin fallos · `BACKEND/scripts/generar-postman.js`, `postman/` · C8
+- [X] T031 Eliminar de `legacy/` `services/acceso.js`, `services/logAuditoria.js`, `models/PasswordReset.js` y `models/LogAuditoria.js`, y actualizar `legacy/README.md` · `BACKEND/legacy/` · R-09
+- [X] T032 Agregar a Postman la carpeta «003 - Gestión de Acceso», con éxito y errores 401/403/409/422/429 de cada historia, y correr `npm run test:postman` sin fallos · `BACKEND/scripts/generar-postman.js`, `postman/` · C8
   - El logout se coloca al final, porque cierra las sesiones de ese usuario.
   - La recuperación no se puede completar en Postman: el token no viaja en la respuesta. Ese flujo se cubre en Jest.
-- [ ] T033 [P] Actualizar el README: endpoints de `/auth`, contraseñas de demo, `CORREO_MODO` y el login real en lugar de los tokens firmados a mano · `README.md`
-- [ ] T034 [P] Ejecutar `quickstart.md` contra el servidor real y `dentalcare_dev` · `specs/003-gestion-acceso/quickstart.md`
-- [ ] T035 `npm run test:coverage` en verde; RN-06, RNF-SEG-02/03/05 con caso de éxito y de rechazo · `BACKEND/`
-- [ ] T036 `/speckit.analyze`: FR-001..010 con tarea y prueba; escenarios HU-20..23; sin SQL fuera de `models/`; ni contraseñas ni tokens en respuestas, bitácora ni consola · `specs/003-gestion-acceso/`
-- [ ] T037 Abrir el PR `feature/003-gestion-acceso` → `develop` con la trazabilidad HU/RF y hacer el merge · GitHub
+- [X] T033 [P] Actualizar el README: endpoints de `/auth`, contraseñas de demo, `CORREO_MODO` y el login real en lugar de los tokens firmados a mano · `README.md`
+- [X] T034 [P] Ejecutar `quickstart.md` contra el servidor real y `dentalcare_dev` · `specs/003-gestion-acceso/quickstart.md`
+- [X] T035 `npm run test:coverage` en verde; RN-06, RNF-SEG-02/03/05 con caso de éxito y de rechazo · `BACKEND/`
+- [X] T036 `/speckit.analyze`: FR-001..010 con tarea y prueba; escenarios HU-20..23; sin SQL fuera de `models/`; ni contraseñas ni tokens en respuestas, bitácora ni consola · `specs/003-gestion-acceso/`
+- [ ] T037 Abrir el PR `feature/003-gestion-acceso` → `develop` con la trazabilidad HU/RF. **Sin merge automático**: lo hace el equipo después de revisarlo (decisión del PO del 2026-11-28) · GitHub
 
 ---
 
@@ -160,3 +160,18 @@ Fase 1 (T001–T002) ──> Fase 2 (T003–T016) ──> US1 ──> US3 (neces
 | FR-004 | T021–T024 | | FR-009 / RN-06 | T027–T030 |
 | FR-005 / RN-06 | T015, T021–T023 | | FR-010 | T011, T027–T029 |
 | RNF-SEG-02 | T006, T017, T036 | | RNF-SEG-03 | T016, T025 |
+
+## Resultado de la verificación (2026-11-28)
+
+- **Jest** (T035): 264 pruebas en verde (unitarias + integración contra MySQL 8.0.36).
+- **Cobertura**: `auth.service` 99 % de líneas; controladores, rutas y modelos de la spec al 100 % de líneas. El global de `src/` es 95 %.
+- **Newman** (T032): La colección tiene 116 peticiones (45 + 45 + 26) y pasa con 408 aserciones y 0 fallos.
+  - La carpeta 003 cubre login, bloqueo 429 con `Retry-After`, registro, cuenta inactiva, solicitud de recuperación, enlace inválido y logout con la sesión invalidada.
+  - El enlace usado y el vencido no se pueden probar en Postman, porque el token solo llega por correo. Los cubre Jest leyendo la bandeja.
+- **Guía rápida** (T034): Los 8 casos se verificaron contra el servidor real y `dentalcare_dev`. El enlace de recuperación se leyó de la consola del servidor, en modo consola.
+- **Análisis de consistencia** (T036):
+  - FR-001..010, RN-06 y RNF-SEG-02/03/05 tienen tarea **y** prueba con su ID en el nombre.
+  - Los 12 escenarios de HU-20..HU-23 tienen prueba; el esc. 4 de HU-21 se traza a la spec 006.
+  - No hay SQL fuera de `models/`, y `contrasena_hash` solo aparece en `usuario.model`.
+  - La bitácora real de las pruebas no contiene contraseñas, hashes ni tokens: 0 filas.
+- **Constitución**: 1 excepción justificada (429).

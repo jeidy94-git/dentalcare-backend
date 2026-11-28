@@ -12,6 +12,8 @@ const TOKENS = {
     paciente: '{{tokenPaciente}}',
     vencido: '{{tokenVencido}}',
     invalido: 'token.mal.formado',
+    login: '{{tokenLogin}}', // token real obtenido de POST /auth/login (spec 003)
+    nuevo: '{{tokenNuevo}}', // token real del paciente registrado en la carpeta 003
 };
 
 /** Petición con pruebas de status y error.code. */
@@ -406,6 +408,115 @@ const u_roles = carpeta('Integración con la spec 001', [
     peticion('409 · eliminar un rol con usuarios (RN-03)', 'DELETE', '/roles/5', { status: 409, code: 'ROL_CON_USUARIOS' }),
 ], 'Cierra el escenario HU-07 esc. 2 de la spec 001 en Postman.');
 
+// ------------------------------------------------------------------ 003 - Gestión de Acceso
+const REGISTRO = {
+    nombre: 'Mariana', apellido: 'Zapata', correo: 'mariana.zapata@outlook.com', tipoDocumento: 'CC', numeroDocumento: '1036000108',
+    celular: '3001110008', direccion: 'Calle 30 # 40-50', ciudad: 'Rionegro', contrasena: 'Paciente2026*', confirmacion: 'Paciente2026*',
+    autorizaDatosSensibles: true,
+};
+const MENSAJE_RECUPERACION = 'Si el correo corresponde a una cuenta activa, recibirá un enlace para restablecer la contraseña';
+const loginCorrecto = (correo, contrasena, variable) => peticion(`200 · login de ${correo}`, 'POST', '/auth/login', {
+    auth: null, body: { correo, contrasena }, status: 200,
+    tests: [
+        datos,
+        "pm.test('token y usuario con permisos', () => { pm.expect(d.token).to.be.a('string'); pm.expect(d.usuario.permisos).to.be.an('array'); });",
+        sinContrasena,
+        `pm.collectionVariables.set('${variable}', d.token);`,
+    ],
+});
+const loginFallido = (titulo, correo) => peticion(titulo, 'POST', '/auth/login', {
+    auth: null, body: { correo, contrasena: 'Equivocada2026' }, status: 401, code: 'CREDENCIALES_INVALIDAS',
+    tests: ["pm.test('mensaje de la spec', () => pm.expect(pm.response.json().error.message).to.eql('Correo o contraseña incorrectos'));"],
+});
+
+const a_hu20 = carpeta('HU-20 · Iniciar sesión', [
+    peticion('422 · sin correo ni contraseña', 'POST', '/auth/login', { auth: null, body: {}, status: 422, code: 'VALIDACION' }),
+    loginFallido('401 · contraseña incorrecta', 'andres.galvis@gmail.com'),
+    loginFallido('401 · correo inexistente (mismo mensaje)', 'nadie@dentalcare.com'),
+    {
+        ...loginCorrecto('admin@dentalcare.com', 'Admin2026*', 'tokenLogin'),
+        name: '200 · login del administrador',
+    },
+    peticion('200 · el token del login funciona', 'GET', '/usuarios/me', {
+        auth: 'login', status: 200,
+        tests: ["pm.test('es el administrador', () => pm.expect(pm.response.json().data.idUsuario).to.eql(1));"],
+    }),
+], 'RF-ACC-01 · RF-ACC-02 · RNF-SEG-02');
+
+const a_bloqueo = carpeta('HU-20 esc. 4 · Bloqueo por intentos (429)', [
+    ...[1, 2, 3, 4, 5].map((n) => loginFallido(`401 · intento fallido ${n} de 5`, 'carolina.villa@hotmail.com')),
+    peticion('429 · bloqueado aun con la contraseña correcta', 'POST', '/auth/login', {
+        auth: null, body: { correo: 'carolina.villa@hotmail.com', contrasena: 'Paciente2026*' }, status: 429, code: 'CUENTA_BLOQUEADA',
+        tests: [
+            "pm.test('Retry-After de hasta 15 min', () => { const s = Number(pm.response.headers.get('Retry-After')); pm.expect(s).to.be.above(0); pm.expect(s).to.be.at.most(900); });",
+            "pm.test('details.minutos', () => pm.expect(pm.response.json().error.details.minutos).to.eql(15));",
+        ],
+    }),
+], 'RF-ACC-03 · RNF-SEG-05 · 5 fallos en 15 min bloquean el correo 15 min');
+
+const a_hu21 = carpeta('HU-21 · Crear mi cuenta como paciente', [
+    peticion('201 · registro de Mariana', 'POST', '/auth/registro', {
+        auth: null, body: { ...REGISTRO, idRol: 1 }, status: 201,
+        tests: [
+            datos,
+            "pm.test('rol PACIENTE (el idRol enviado se ignora) y ficha con autorización', () => { pm.expect(d.usuario.nombreRol).to.eql('PACIENTE'); pm.expect(d.paciente.autorizaDatosSensibles).to.be.true; });",
+            sinContrasena,
+            "pm.collectionVariables.set('idRegistrado', d.usuario.idUsuario);",
+        ],
+    }),
+    peticion('409 · correo y documento ya registrados', 'POST', '/auth/registro', {
+        auth: null, body: REGISTRO, status: 409, code: 'DUPLICADO',
+    }),
+    peticion('422 · contraseña sin mayúscula (RN-06)', 'POST', '/auth/registro', {
+        auth: null, body: { ...REGISTRO, correo: 'otra@x.co', contrasena: 'sinmayuscula2026', confirmacion: 'sinmayuscula2026' },
+        status: 422, code: 'VALIDACION',
+        tests: ["pm.test('indica la regla', () => pm.expect(pm.response.json().error.details).to.have.property('contrasena'));"],
+    }),
+    peticion('422 · sin autorización de datos sensibles (Ley 1581)', 'POST', '/auth/registro', {
+        auth: null, body: { ...REGISTRO, correo: 'otra@x.co', autorizaDatosSensibles: false }, status: 422, code: 'VALIDACION',
+        tests: ["pm.test('señala la autorización', () => pm.expect(pm.response.json().error.details).to.have.property('autorizaDatosSensibles'));"],
+    }),
+    loginCorrecto('mariana.zapata@outlook.com', 'Paciente2026*', 'tokenNuevo'),
+], 'RF-ACC-04 · RF-ACC-05 · RF-ACC-06 · RN-06. El esc. 4 (vincular con la ficha de recepción) es de la spec 006.');
+
+const a_inactiva = carpeta('HU-20 esc. 3 · Cuenta inactiva', [
+    peticion('200 · el administrador inactiva a Mariana', 'PATCH', '/usuarios/{{idRegistrado}}/estado', { body: { estado: 'INACTIVO' }, status: 200 }),
+    peticion('403 · login con la cuenta inactiva', 'POST', '/auth/login', {
+        auth: null, body: { correo: 'mariana.zapata@outlook.com', contrasena: 'Paciente2026*' }, status: 403, code: 'CUENTA_INACTIVA',
+        tests: ["pm.test('mensaje de la spec', () => pm.expect(pm.response.json().error.message).to.eql('Su cuenta está inactiva. Comuníquese con el consultorio'));"],
+    }),
+    peticion('200 · el administrador la reactiva', 'PATCH', '/usuarios/{{idRegistrado}}/estado', { body: { estado: 'ACTIVO' }, status: 200 }),
+], 'RF-ACC-02');
+
+const a_hu23 = carpeta('HU-23 · Recuperar mi contraseña', [
+    peticion('200 · solicitar enlace (respuesta genérica, sin token)', 'POST', '/auth/recuperar', {
+        auth: null, body: { correo: 'mariana.zapata@outlook.com' }, status: 200,
+        tests: [
+            `pm.test('mensaje genérico', () => pm.expect(pm.response.json().data).to.eql({ mensaje: '${MENSAJE_RECUPERACION}' }));`,
+            "pm.test('el token no viaja en la respuesta', () => pm.expect(pm.response.text()).to.not.include('token='));",
+        ],
+    }),
+    peticion('200 · correo inexistente: la misma respuesta', 'POST', '/auth/recuperar', {
+        auth: null, body: { correo: 'nadie@dentalcare.com' }, status: 200,
+        tests: [`pm.test('mensaje genérico', () => pm.expect(pm.response.json().data.mensaje).to.eql('${MENSAJE_RECUPERACION}'));`],
+    }),
+    peticion('409 · enlace inválido', 'POST', '/auth/restablecer', {
+        auth: null, body: { token: 'enlace-que-no-existe', contrasena: 'Nueva2026', confirmacion: 'Nueva2026' }, status: 409, code: 'ENLACE_INVALIDO',
+    }),
+    peticion('422 · la confirmación no coincide', 'POST', '/auth/restablecer', {
+        auth: null, body: { token: 'cualquiera', contrasena: 'Nueva2026', confirmacion: 'Otra2026' }, status: 422, code: 'VALIDACION',
+    }),
+], 'RF-ACC-08 · RF-ACC-09 · RN-06. El token solo llega por correo: el restablecimiento exitoso, el enlace usado y el vencido (ENLACE_USADO / ENLACE_VENCIDO) se prueban en Jest leyendo la bandeja de correo.');
+
+const a_hu22 = carpeta('HU-22 · Cerrar sesión', [
+    peticion('200 · cerrar sesión', 'POST', '/auth/logout', {
+        auth: 'nuevo', status: 200,
+        tests: ["pm.test('data = { sesionCerrada: true }', () => pm.expect(pm.response.json().data).to.eql({ sesionCerrada: true }));"],
+    }),
+    peticion('401 · el mismo token ya no sirve', 'GET', '/usuarios/me', { auth: 'nuevo', status: 401, code: 'SESION_CERRADA' }),
+    peticion('401 · logout sin token', 'POST', '/auth/logout', { auth: null, status: 401, code: 'TOKEN_REQUERIDO' }),
+], 'RF-ACC-07 · RNF-SEG-03. Va al final: invalida todas las sesiones de ese usuario.');
+
 // ------------------------------------------------------------------ scripts de colección
 const firmarJwt = [
     '// Firma JWT HS256 con jwtSecret (el mismo JWT_SECRET de BACKEND/.env). Nunca guarde tokens ni el secreto en el repositorio.',
@@ -462,12 +573,17 @@ const coleccion = {
         { key: 'updatedAtUsuario', value: '' },
         { key: 'updatedAtUsuarioViejo', value: '' },
         { key: 'updatedAtPerfil', value: '' },
+        { key: 'tokenLogin', value: '' },
+        { key: 'tokenNuevo', value: '' },
+        { key: 'idRegistrado', value: '' },
     ],
     item: [
         carpeta('001 - Roles y Permisos', [seguridad, hu08catalogo, hu01, hu03y05, hu04, hu02, hu08y10, hu09, hu06, hu07],
             'Spec 001 · HU-01..HU-10 · contrato: specs/001-roles-permisos/contracts/roles-permisos.api.md'),
         carpeta('002 - Gestión de Usuarios', [u_seguridad, u_hu11, u_hu12y13, u_hu14, u_hu15, u_hu16, u_hu18, u_hu17, u_hu19, u_roles],
             'Spec 002 · HU-11..HU-19 · contrato: specs/002-gestion-usuarios/contracts/usuarios.api.md'),
+        carpeta('003 - Gestión de Acceso', [a_hu20, a_bloqueo, a_hu21, a_inactiva, a_hu23, a_hu22],
+            'Spec 003 · HU-20..HU-23 · contrato: specs/003-gestion-acceso/contracts/acceso.api.md'),
     ],
 };
 

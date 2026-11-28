@@ -36,7 +36,7 @@ curl -X POST -H "Content-Type: application/json" -d '{"correo":"admin@dentalcare
 curl -X POST -H "Content-Type: application/json" -d '{"correo":"andres.galvis@gmail.com"}' http://localhost:3000/api/v1/auth/recuperar
 ```
 
-## 3. Resultados esperados
+## 3. Resultados esperados (verificados el 2026-11-28 contra el servidor real)
 
 | Caso | Resultado |
 |---|---|

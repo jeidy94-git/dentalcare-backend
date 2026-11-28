@@ -93,6 +93,18 @@
     {
       "key": "updatedAtPerfil",
       "value": ""
+    },
+    {
+      "key": "tokenLogin",
+      "value": ""
+    },
+    {
+      "key": "tokenNuevo",
+      "value": ""
+    },
+    {
+      "key": "idRegistrado",
+      "value": ""
     }
   ],
   "item": [
@@ -3069,6 +3081,928 @@
                     "exec": [
                       "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
                       "pm.test('error.code = ROL_CON_USUARIOS', () => pm.expect(pm.response.json().error.code).to.eql('ROL_CON_USUARIOS'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "003 - Gestión de Acceso",
+      "description": "Spec 003 · HU-20..HU-23 · contrato: specs/003-gestion-acceso/contracts/acceso.api.md",
+      "item": [
+        {
+          "name": "HU-20 · Iniciar sesión",
+          "description": "RF-ACC-01 · RF-ACC-02 · RNF-SEG-02",
+          "item": [
+            {
+              "name": "422 · sin correo ni contraseña",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 · contraseña incorrecta",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"correo\": \"andres.galvis@gmail.com\",\n  \"contrasena\": \"Equivocada2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('error.code = CREDENCIALES_INVALIDAS', () => pm.expect(pm.response.json().error.code).to.eql('CREDENCIALES_INVALIDAS'));",
+                      "pm.test('mensaje de la spec', () => pm.expect(pm.response.json().error.message).to.eql('Correo o contraseña incorrectos'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 · correo inexistente (mismo mensaje)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"correo\": \"nadie@dentalcare.com\",\n  \"contrasena\": \"Equivocada2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('error.code = CREDENCIALES_INVALIDAS', () => pm.expect(pm.response.json().error.code).to.eql('CREDENCIALES_INVALIDAS'));",
+                      "pm.test('mensaje de la spec', () => pm.expect(pm.response.json().error.message).to.eql('Correo o contraseña incorrectos'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · login del administrador",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"correo\": \"admin@dentalcare.com\",\n  \"contrasena\": \"Admin2026*\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('token y usuario con permisos', () => { pm.expect(d.token).to.be.a('string'); pm.expect(d.usuario.permisos).to.be.an('array'); });",
+                      "pm.test('sin datos de autenticación', () => pm.expect(pm.response.text()).to.not.match(/contrasena|password|\\$2[aby]\\$/i));",
+                      "pm.collectionVariables.set('tokenLogin', d.token);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · el token del login funciona",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenLogin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/me"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('es el administrador', () => pm.expect(pm.response.json().data.idUsuario).to.eql(1));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-20 esc. 4 · Bloqueo por intentos (429)",
+          "description": "RF-ACC-03 · RNF-SEG-05 · 5 fallos en 15 min bloquean el correo 15 min",
+          "item": [
+            {
+              "name": "401 · intento fallido 1 de 5",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"correo\": \"carolina.villa@hotmail.com\",\n  \"contrasena\": \"Equivocada2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('error.code = CREDENCIALES_INVALIDAS', () => pm.expect(pm.response.json().error.code).to.eql('CREDENCIALES_INVALIDAS'));",
+                      "pm.test('mensaje de la spec', () => pm.expect(pm.response.json().error.message).to.eql('Correo o contraseña incorrectos'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 · intento fallido 2 de 5",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"correo\": \"carolina.villa@hotmail.com\",\n  \"contrasena\": \"Equivocada2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('error.code = CREDENCIALES_INVALIDAS', () => pm.expect(pm.response.json().error.code).to.eql('CREDENCIALES_INVALIDAS'));",
+                      "pm.test('mensaje de la spec', () => pm.expect(pm.response.json().error.message).to.eql('Correo o contraseña incorrectos'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 · intento fallido 3 de 5",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"correo\": \"carolina.villa@hotmail.com\",\n  \"contrasena\": \"Equivocada2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('error.code = CREDENCIALES_INVALIDAS', () => pm.expect(pm.response.json().error.code).to.eql('CREDENCIALES_INVALIDAS'));",
+                      "pm.test('mensaje de la spec', () => pm.expect(pm.response.json().error.message).to.eql('Correo o contraseña incorrectos'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 · intento fallido 4 de 5",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"correo\": \"carolina.villa@hotmail.com\",\n  \"contrasena\": \"Equivocada2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('error.code = CREDENCIALES_INVALIDAS', () => pm.expect(pm.response.json().error.code).to.eql('CREDENCIALES_INVALIDAS'));",
+                      "pm.test('mensaje de la spec', () => pm.expect(pm.response.json().error.message).to.eql('Correo o contraseña incorrectos'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 · intento fallido 5 de 5",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"correo\": \"carolina.villa@hotmail.com\",\n  \"contrasena\": \"Equivocada2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('error.code = CREDENCIALES_INVALIDAS', () => pm.expect(pm.response.json().error.code).to.eql('CREDENCIALES_INVALIDAS'));",
+                      "pm.test('mensaje de la spec', () => pm.expect(pm.response.json().error.message).to.eql('Correo o contraseña incorrectos'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "429 · bloqueado aun con la contraseña correcta",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"correo\": \"carolina.villa@hotmail.com\",\n  \"contrasena\": \"Paciente2026*\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 429', () => pm.response.to.have.status(429));",
+                      "pm.test('error.code = CUENTA_BLOQUEADA', () => pm.expect(pm.response.json().error.code).to.eql('CUENTA_BLOQUEADA'));",
+                      "pm.test('Retry-After de hasta 15 min', () => { const s = Number(pm.response.headers.get('Retry-After')); pm.expect(s).to.be.above(0); pm.expect(s).to.be.at.most(900); });",
+                      "pm.test('details.minutos', () => pm.expect(pm.response.json().error.details.minutos).to.eql(15));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-21 · Crear mi cuenta como paciente",
+          "description": "RF-ACC-04 · RF-ACC-05 · RF-ACC-06 · RN-06. El esc. 4 (vincular con la ficha de recepción) es de la spec 006.",
+          "item": [
+            {
+              "name": "201 · registro de Mariana",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/registro",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Mariana\",\n  \"apellido\": \"Zapata\",\n  \"correo\": \"mariana.zapata@outlook.com\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1036000108\",\n  \"celular\": \"3001110008\",\n  \"direccion\": \"Calle 30 # 40-50\",\n  \"ciudad\": \"Rionegro\",\n  \"contrasena\": \"Paciente2026*\",\n  \"confirmacion\": \"Paciente2026*\",\n  \"autorizaDatosSensibles\": true,\n  \"idRol\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('rol PACIENTE (el idRol enviado se ignora) y ficha con autorización', () => { pm.expect(d.usuario.nombreRol).to.eql('PACIENTE'); pm.expect(d.paciente.autorizaDatosSensibles).to.be.true; });",
+                      "pm.test('sin datos de autenticación', () => pm.expect(pm.response.text()).to.not.match(/contrasena|password|\\$2[aby]\\$/i));",
+                      "pm.collectionVariables.set('idRegistrado', d.usuario.idUsuario);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · correo y documento ya registrados",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/registro",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Mariana\",\n  \"apellido\": \"Zapata\",\n  \"correo\": \"mariana.zapata@outlook.com\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1036000108\",\n  \"celular\": \"3001110008\",\n  \"direccion\": \"Calle 30 # 40-50\",\n  \"ciudad\": \"Rionegro\",\n  \"contrasena\": \"Paciente2026*\",\n  \"confirmacion\": \"Paciente2026*\",\n  \"autorizaDatosSensibles\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = DUPLICADO', () => pm.expect(pm.response.json().error.code).to.eql('DUPLICADO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · contraseña sin mayúscula (RN-06)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/registro",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Mariana\",\n  \"apellido\": \"Zapata\",\n  \"correo\": \"otra@x.co\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1036000108\",\n  \"celular\": \"3001110008\",\n  \"direccion\": \"Calle 30 # 40-50\",\n  \"ciudad\": \"Rionegro\",\n  \"contrasena\": \"sinmayuscula2026\",\n  \"confirmacion\": \"sinmayuscula2026\",\n  \"autorizaDatosSensibles\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));",
+                      "pm.test('indica la regla', () => pm.expect(pm.response.json().error.details).to.have.property('contrasena'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · sin autorización de datos sensibles (Ley 1581)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/registro",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Mariana\",\n  \"apellido\": \"Zapata\",\n  \"correo\": \"otra@x.co\",\n  \"tipoDocumento\": \"CC\",\n  \"numeroDocumento\": \"1036000108\",\n  \"celular\": \"3001110008\",\n  \"direccion\": \"Calle 30 # 40-50\",\n  \"ciudad\": \"Rionegro\",\n  \"contrasena\": \"Paciente2026*\",\n  \"confirmacion\": \"Paciente2026*\",\n  \"autorizaDatosSensibles\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));",
+                      "pm.test('señala la autorización', () => pm.expect(pm.response.json().error.details).to.have.property('autorizaDatosSensibles'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · login de mariana.zapata@outlook.com",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"correo\": \"mariana.zapata@outlook.com\",\n  \"contrasena\": \"Paciente2026*\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('token y usuario con permisos', () => { pm.expect(d.token).to.be.a('string'); pm.expect(d.usuario.permisos).to.be.an('array'); });",
+                      "pm.test('sin datos de autenticación', () => pm.expect(pm.response.text()).to.not.match(/contrasena|password|\\$2[aby]\\$/i));",
+                      "pm.collectionVariables.set('tokenNuevo', d.token);"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-20 esc. 3 · Cuenta inactiva",
+          "description": "RF-ACC-02",
+          "item": [
+            {
+              "name": "200 · el administrador inactiva a Mariana",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/{{idRegistrado}}/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"INACTIVO\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · login con la cuenta inactiva",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"correo\": \"mariana.zapata@outlook.com\",\n  \"contrasena\": \"Paciente2026*\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = CUENTA_INACTIVA', () => pm.expect(pm.response.json().error.code).to.eql('CUENTA_INACTIVA'));",
+                      "pm.test('mensaje de la spec', () => pm.expect(pm.response.json().error.message).to.eql('Su cuenta está inactiva. Comuníquese con el consultorio'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · el administrador la reactiva",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/{{idRegistrado}}/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"ACTIVO\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-23 · Recuperar mi contraseña",
+          "description": "RF-ACC-08 · RF-ACC-09 · RN-06. El token solo llega por correo: el restablecimiento exitoso, el enlace usado y el vencido (ENLACE_USADO / ENLACE_VENCIDO) se prueban en Jest leyendo la bandeja de correo.",
+          "item": [
+            {
+              "name": "200 · solicitar enlace (respuesta genérica, sin token)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/recuperar",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"correo\": \"mariana.zapata@outlook.com\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('mensaje genérico', () => pm.expect(pm.response.json().data).to.eql({ mensaje: 'Si el correo corresponde a una cuenta activa, recibirá un enlace para restablecer la contraseña' }));",
+                      "pm.test('el token no viaja en la respuesta', () => pm.expect(pm.response.text()).to.not.include('token='));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · correo inexistente: la misma respuesta",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/recuperar",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"correo\": \"nadie@dentalcare.com\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('mensaje genérico', () => pm.expect(pm.response.json().data.mensaje).to.eql('Si el correo corresponde a una cuenta activa, recibirá un enlace para restablecer la contraseña'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · enlace inválido",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/restablecer",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"enlace-que-no-existe\",\n  \"contrasena\": \"Nueva2026\",\n  \"confirmacion\": \"Nueva2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = ENLACE_INVALIDO', () => pm.expect(pm.response.json().error.code).to.eql('ENLACE_INVALIDO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · la confirmación no coincide",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/restablecer",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"cualquiera\",\n  \"contrasena\": \"Nueva2026\",\n  \"confirmacion\": \"Otra2026\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-22 · Cerrar sesión",
+          "description": "RF-ACC-07 · RNF-SEG-03. Va al final: invalida todas las sesiones de ese usuario.",
+          "item": [
+            {
+              "name": "200 · cerrar sesión",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenNuevo}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/logout"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('data = { sesionCerrada: true }', () => pm.expect(pm.response.json().data).to.eql({ sesionCerrada: true }));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 · el mismo token ya no sirve",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenNuevo}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/usuarios/me"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('error.code = SESION_CERRADA', () => pm.expect(pm.response.json().error.code).to.eql('SESION_CERRADA'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 · logout sin token",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/auth/logout"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('error.code = TOKEN_REQUERIDO', () => pm.expect(pm.response.json().error.code).to.eql('TOKEN_REQUERIDO'));"
                     ]
                   }
                 }

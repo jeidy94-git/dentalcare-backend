@@ -73,7 +73,7 @@ Verificación: `GET http://localhost:3000/api/v1/health`.
 
 ## Pruebas de API con Postman y Newman (C8)
 
-En [`postman/`](postman/) están la colección `DentalCare.postman_collection.json` y el entorno `DentalCare.postman_environment.json`. Cada spec tiene su carpeta (`001 - Roles y Permisos`, `002 - Gestión de Usuarios`) con los casos de éxito y de error (400, 401, 403, 404, 409 y 422). Todas las respuestas se validan contra el contrato C3.
+En [`postman/`](postman/) están la colección `DentalCare.postman_collection.json` y el entorno `DentalCare.postman_environment.json`. Cada spec tiene su carpeta (`001 - Roles y Permisos`, `002 - Gestión de Usuarios`, `003 - Gestión de Acceso`) con los casos de éxito y de error (400, 401, 403, 404, 409 y 422). Todas las respuestas se validan contra el contrato C3.
 
 La colección **se genera** con `npm run postman:generar` desde `BACKEND/scripts/generar-postman.js`: cada spec agrega allí su carpeta y no se edita el JSON a mano.
 
@@ -93,12 +93,35 @@ npm run test:postman     # recrea dentalcare_test, levanta la API y corre la col
 - **Permisos en cada petición**: Se leen de la base de datos en cada petición, así que retirar un permiso surte efecto de inmediato.
 - **Errores**: Sin token o con un token inválido → 401. Sin el permiso → 403.
 
-Mientras no exista el login (spec 003), se puede firmar un token de prueba (`sub` = `id_usuario`; 1 es el administrador de la semilla):
+### Iniciar sesión
 
 ```bash
-cd BACKEND
-node -e "require('dotenv').config({quiet:true});console.log(require('jsonwebtoken').sign({sub:1},process.env.JWT_SECRET,{expiresIn:'1h'}))"
+curl -X POST -H "Content-Type: application/json"      -d '{"correo":"admin@dentalcare.com","contrasena":"Admin2026*"}' http://localhost:3000/api/v1/auth/login
 ```
+
+La respuesta trae `token` (JWT de 8 h), `expiraEn` y el `usuario` con sus `permisos`. Envíe el token en `Authorization: Bearer <token>`.
+
+**Contraseñas de demo de la semilla** (solo para demostración):
+
+| Rol | Usuarios | Contraseña |
+|---|---|---|
+| Administrador | admin@dentalcare.com | `Admin2026*` |
+| Recepcionista | recepcion@dentalcare.com | `Recepcion2026*` |
+| Especialista | dr.roberto@dentalcare.com, dra.sofia@dentalcare.com (inactiva) | `Especialista2026*` |
+| Paciente | andres.galvis@gmail.com, carolina.villa@hotmail.com | `Paciente2026*` |
+
+**Reglas de la sesión:**
+- **Intentos fallidos**: 5 intentos fallidos en 15 minutos bloquean el correo 15 minutos → 429 `CUENTA_BLOQUEADA` con la cabecera `Retry-After`.
+- **Cierre de sesión**: Cerrar sesión (`POST /auth/logout`) o restablecer la contraseña invalida **todos** los tokens anteriores del usuario → 401 `SESION_CERRADA`.
+
+### Correo (recuperación de contraseña)
+
+| `CORREO_MODO` | Comportamiento |
+|---|---|
+| `consola` (por defecto) | El correo, con el enlace de recuperación, se escribe en la consola del servidor. **Solo desarrollo.** |
+| `smtp` | Se envía con nodemailer usando `SMTP_HOST`, `SMTP_PORT`, `SMTP_SEGURO`, `SMTP_USER`, `SMTP_PASS` y `CORREO_REMITENTE`. |
+
+El enlace apunta a `${FRONTEND_URL}/restablecer.html?token=…`, vale 1 hora y sirve una sola vez.
 
 ## Endpoints
 
@@ -141,6 +164,18 @@ Contrato completo en [`specs/002-gestion-usuarios/contracts/usuarios.api.md`](sp
 
 **Reporte en CSV:** viaja **dentro** del sobre C3: `data = { nombreArchivo, tipoContenido, contenido }`. El frontend lo descarga con un `Blob`, y el PDF lo genera con su vista de impresión.
 
+### Spec 003: Gestión de acceso
+
+Contrato completo en [`specs/003-gestion-acceso/contracts/acceso.api.md`](specs/003-gestion-acceso/contracts/acceso.api.md).
+
+| Método | Ruta | Acceso | HU |
+|---|---|---|---|
+| POST | `/api/v1/auth/login` | pública | HU-20 |
+| POST | `/api/v1/auth/registro` (paciente, con `autorizaDatosSensibles: true`) | pública | HU-21 |
+| POST | `/api/v1/auth/logout` | token | HU-22 |
+| POST | `/api/v1/auth/recuperar` (respuesta siempre genérica) | pública | HU-23 |
+| POST | `/api/v1/auth/restablecer` | pública (con el token del correo) | HU-23 |
+
 ## Contrato de respuesta (C3)
 
 Toda respuesta, de éxito o de error, tiene exactamente esta forma:
@@ -167,6 +202,7 @@ Toda respuesta, de éxito o de error, tiene exactamente esta forma:
 | 404 | No existe |
 | 409 | Conflicto (duplicado, estado inválido, regla de negocio) |
 | 422 | Validación de campos |
+| 429 | Demasiados intentos de inicio de sesión (con `Retry-After`) |
 | 500 | Error interno (sin detalles para el cliente) |
 
 ## Flujo de trabajo
