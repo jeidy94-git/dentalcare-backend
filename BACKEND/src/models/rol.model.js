@@ -149,10 +149,16 @@ async function contarUsuarios(idRol, ejecutor = db) {
 /** Usuarios asociados al rol (FR-007). */
 async function listarUsuarios(idRol, ejecutor = db) {
     const filas = await ejecutor.ejecutarConsulta(
-        'SELECT id_usuario, email, estado FROM USUARIO WHERE id_rol = ? ORDER BY email',
+        'SELECT id_usuario, nombre, apellido, correo, estado FROM USUARIO WHERE id_rol = ? ORDER BY correo',
         [idRol]
     );
-    return filas.map((f) => ({ idUsuario: f.id_usuario, email: f.email, estado: f.estado }));
+    return filas.map((f) => ({
+        idUsuario: f.id_usuario,
+        nombre: f.nombre,
+        apellido: f.apellido,
+        correo: f.correo,
+        estado: f.estado,
+    }));
 }
 
 /** Inactiva los usuarios activos del rol (RN-03). Devuelve cuántos se inactivaron. */

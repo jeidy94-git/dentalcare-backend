@@ -58,7 +58,7 @@ Lista y busca roles (HU-03, HU-05 · FR-006, FR-008). Permiso: `roles.ver`.
 Detalle del rol (HU-02 esc. 1, HU-04 · FR-007). Permiso: `roles.ver`.
 
 - **200**: `data` es `Rol` más:
-  - `usuarios`: `[{ idUsuario, email, estado }]`.
+  - `usuarios`: `[{ idUsuario, nombre, apellido, correo, estado }]` (desde la spec 002; antes `email`).
   - `totalUsuariosActivos`: lo usa la confirmación de FR-010.
   - `modulos`: `GrupoPermisos[]`.
 - **404**: `ROL_NO_EXISTE` («Rol no encontrado»).

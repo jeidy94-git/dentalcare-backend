@@ -145,6 +145,31 @@ class Validador {
         return this;
     }
 
+    /** Contraseña: 8–30 caracteres, al menos una mayúscula y un número (spec 002 HU-11, RN-06). */
+    contrasena(campo, valor, { obligatorio = true } = {}) {
+        if (this.#vacio(valor)) {
+            if (obligatorio) this.#errores[campo] = 'Obligatoria';
+            return this;
+        }
+        const texto = String(valor);
+        if (texto.length < 8 || texto.length > 30) this.#errores[campo] = 'Debe tener entre 8 y 30 caracteres';
+        else if (!/[A-ZÁÉÍÓÚÑ]/.test(texto)) this.#errores[campo] = 'Debe tener al menos una mayúscula';
+        else if (!/\d/.test(texto)) this.#errores[campo] = 'Debe tener al menos un número';
+        return this;
+    }
+
+    /** Número de documento: 5–13 letras o dígitos, sin espacios ni símbolos (el pasaporte admite letras). */
+    documento(campo, valor, { obligatorio = true } = {}) {
+        if (this.#vacio(valor)) {
+            if (obligatorio) this.#errores[campo] = 'Obligatorio';
+            return this;
+        }
+        if (!/^[A-Za-z0-9]{5,13}$/.test(String(valor).trim())) {
+            this.#errores[campo] = 'Debe tener entre 5 y 13 letras o dígitos, sin espacios ni símbolos';
+        }
+        return this;
+    }
+
     /** Agrega un error personalizado. */
     agregar(campo, mensaje) {
         this.#errores[campo] = mensaje;

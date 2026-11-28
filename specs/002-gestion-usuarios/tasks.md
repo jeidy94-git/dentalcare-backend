@@ -23,20 +23,20 @@
 
 ### Base de datos
 
-- [ ] T003 Redefinir `USUARIO` en `schema.sql` según data-model.md: datos personales, UNIQUE en correo, documento y celular, CHECK de celular y ENUM `tipo_documento` · `schema.sql` · RN-04, FR-001
-- [ ] T004 Actualizar la semilla · `seed.sql` · R-02
+- [X] T003 Redefinir `USUARIO` en `schema.sql` según data-model.md: datos personales, UNIQUE en correo, documento y celular, CHECK de celular y ENUM `tipo_documento` · `schema.sql` · RN-04, FR-001
+- [X] T004 Actualizar la semilla · `seed.sql` · R-02
   - 6 usuarios con sus datos personales (1 INACTIVO para la demo de HU-17).
   - RECEPCIONISTA recibe `usuarios.ver`, `usuarios.editar` y `usuarios.cambiar_estado`.
-- [ ] T005 [P] Registrar en `CAMBIOS.md` la nueva USUARIO, el retiro de PERSONAL, los permisos de recepción y el cambio del contrato 001 · `CAMBIOS.md`
+- [X] T005 [P] Registrar en `CAMBIOS.md` la nueva USUARIO, el retiro de PERSONAL, los permisos de recepción y el cambio del contrato 001 · `CAMBIOS.md`
 
 ### Ajustes a la spec 001 por el cambio de USUARIO
 
-- [ ] T006 `usuario.model.buscarSesion` y `rol.model.listarUsuarios` pasan de `email` a `correo` (+ `nombre`, `apellido`). Ajustar las pruebas y el contrato de la spec 001 y la colección Postman, que debe seguir en verde · `BACKEND/src/models/*.js`, `specs/001-roles-permisos/contracts/` · research R-01
+- [X] T006 `usuario.model.buscarSesion` y `rol.model.listarUsuarios` pasan de `email` a `correo` (+ `nombre`, `apellido`). Ajustar las pruebas y el contrato de la spec 001 y la colección Postman, que debe seguir en verde · `BACKEND/src/models/*.js`, `specs/001-roles-permisos/contracts/` · research R-01
 
 ### Utilidades, modelos y servicios base
 
-- [ ] T007 [P] Agregar al `Validador` las reglas `contrasena(campo, valor)` (8–30 caracteres, una mayúscula y un número) y `documento(campo, valor)` (5–13 alfanuméricos) · `BACKEND/src/utils/validacion.js` · R-07
-- [ ] T008 [P] Ampliar `usuario.model.js`; todas las funciones aceptan el ejecutor `db|tx` y ninguna lectura selecciona `contrasena_hash` · `BACKEND/src/models/usuario.model.js`
+- [X] T007 [P] Agregar al `Validador` las reglas `contrasena(campo, valor)` (8–30 caracteres, una mayúscula y un número) y `documento(campo, valor)` (5–13 alfanuméricos) · `BACKEND/src/utils/validacion.js` · R-07
+- [X] T008 [P] Ampliar `usuario.model.js`; todas las funciones aceptan el ejecutor `db|tx` y ninguna lectura selecciona `contrasena_hash` · `BACKEND/src/models/usuario.model.js`
   - `listar`, `contar` (filtros `q`, `rol`, `estado`).
   - `buscarPorId`.
   - `buscarDuplicados`.
@@ -46,13 +46,13 @@
   - `eliminar`.
   - `bloquearAdministradoresActivos(tx)` (`FOR UPDATE`).
   - `listarParaReporte`.
-- [ ] T009 [P] Pruebas unitarias del punto de extensión: sin verificadores → `[]`; con un verificador falso → lo devuelve; no se puede registrar dos veces el mismo tipo · `BACKEND/tests/unit/pendientes.service.test.js` · RN-05, R-05
-- [ ] T010 Crear `pendientes.service.js` con `registrarVerificador(tipo, fn)` y `buscar(idUsuario)` · `BACKEND/src/services/pendientes.service.js` · R-05
-- [ ] T011 Crear el esqueleto de `usuario.service.js` · `BACKEND/src/services/usuario.service.js` · R-03, R-04
+- [X] T009 [P] Pruebas unitarias del punto de extensión: sin verificadores → `[]`; con un verificador falso → lo devuelve; no se puede registrar dos veces el mismo tipo · `BACKEND/tests/unit/pendientes.service.test.js` · RN-05, R-05
+- [X] T010 Crear `pendientes.service.js` con `registrarVerificador(tipo, fn)` y `buscar(idUsuario)` · `BACKEND/src/services/pendientes.service.js` · R-05
+- [X] T011 Crear el esqueleto de `usuario.service.js` · `BACKEND/src/services/usuario.service.js` · R-03, R-04
   - `obtenerPorId` (404 `USUARIO_NO_EXISTE`).
   - Ayudante privado de RN-26 (actor sin `roles.editar` → 403).
   - Ayudante privado de RN-27 (en una transacción con `FOR UPDATE` → 409 `ULTIMO_ADMINISTRADOR`).
-- [ ] T012 Crear `usuario.routes.js` (con `/me` antes de `/:id`) y `reporte.routes.js` con `autenticar`, y registrar `/usuarios` y `/reportes` · `BACKEND/src/routes/` · R-11
+- [X] T012 Crear `usuario.routes.js` (con `/me` antes de `/:id`) y `reporte.routes.js` con `autenticar`, y registrar `/usuarios` y `/reportes` · `BACKEND/src/routes/` · R-11
 
 **Punto de control**: `npm test` y `npm run test:postman` en verde (spec 001 intacta con la nueva USUARIO).
 

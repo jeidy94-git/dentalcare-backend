@@ -75,27 +75,39 @@ CREATE TABLE `ROL_PERMISO` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ============================================================================
--- Usuarios: misma estructura que la BD v2. La spec 001 solo la usa para
--- autenticar y para RN-03; su CRUD y columnas adicionales son de la spec 002.
--- Sin ON DELETE CASCADE: un rol con usuarios no se puede borrar (RN-03).
+-- Spec 002 · Gestión de usuarios (RN-04, RN-05, RN-26, RN-27)
+-- Cuenta de acceso + datos personales de cualquier rol (reemplaza PERSONAL de la v2).
+-- Sin ON DELETE CASCADE hacia ROL: un rol con usuarios no se puede borrar (RN-03).
+-- updated_at con milisegundos: versión para el bloqueo optimista (FR-007).
 -- ============================================================================
 CREATE TABLE `USUARIO` (
-  `id_usuario`     INT          NOT NULL AUTO_INCREMENT,
-  `id_rol`         INT          NOT NULL,
-  `email`          VARCHAR(100) NOT NULL,
-  `password_hash`  VARCHAR(255) NOT NULL,
-  `estado`         VARCHAR(20)  NOT NULL DEFAULT 'ACTIVO',
-  `fecha_creacion` DATETIME     NULL DEFAULT CURRENT_TIMESTAMP,
+  `id_usuario`       INT          NOT NULL AUTO_INCREMENT,
+  `id_rol`           INT          NOT NULL,
+  `nombre`           VARCHAR(20)  NOT NULL,
+  `apellido`         VARCHAR(40)  NOT NULL,
+  `correo`           VARCHAR(40)  NOT NULL,
+  `tipo_documento`   ENUM('CC', 'CE', 'TI', 'PAS') NOT NULL,
+  `numero_documento` VARCHAR(13)  NOT NULL,
+  `celular`          VARCHAR(12)  NOT NULL,
+  `direccion`        VARCHAR(50)  NOT NULL,
+  `ciudad`           VARCHAR(40)  NOT NULL,
+  `contrasena_hash`  VARCHAR(255) NOT NULL,
+  `estado`           VARCHAR(20)  NOT NULL DEFAULT 'ACTIVO',
+  `created_at`       DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at`       DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id_usuario`),
-  UNIQUE KEY `uq_usuario_email` (`email`),
+  UNIQUE KEY `uq_usuario_correo` (`correo`),
+  UNIQUE KEY `uq_usuario_documento` (`numero_documento`),
+  UNIQUE KEY `uq_usuario_celular` (`celular`),
   KEY `idx_usuario_rol` (`id_rol`),
+  KEY `idx_usuario_apellido_nombre` (`apellido`, `nombre`),
   CONSTRAINT `fk_usuario_rol` FOREIGN KEY (`id_rol`) REFERENCES `ROL` (`id_rol`) ON UPDATE CASCADE,
-  CONSTRAINT `chk_usuario_password_bcrypt` CHECK (`password_hash` REGEXP '^[$]2[aby][$][0-9]{2}[$][./A-Za-z0-9]{53}$'),
+  CONSTRAINT `chk_usuario_contrasena_bcrypt` CHECK (`contrasena_hash` REGEXP '^[$]2[aby][$][0-9]{2}[$][./A-Za-z0-9]{53}$'),
+  CONSTRAINT `chk_usuario_celular` CHECK (`celular` REGEXP '^[0-9]{10,12}$'),
   CONSTRAINT `chk_usuario_estado` CHECK (`estado` IN ('ACTIVO', 'INACTIVO'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- (pendiente) Tablas de las siguientes specs, en orden de dependencias:
--- 002-gestion-usuarios   PERSONAL
 -- 003-gestion-acceso     PASSWORD_RESET, LOG_AUDITORIA
 -- 004-especialistas      ESPECIALISTA
 -- 005-horarios-novedades HORARIO, NOVEDAD_OPERATIVA

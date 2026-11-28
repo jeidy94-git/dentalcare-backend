@@ -93,7 +93,9 @@ SELECT 2, `id_permiso` FROM `PERMISO` WHERE `nombre` IN (
   'citas.ver', 'citas.crear', 'citas.cambiar_estado',
   'cobros.ver', 'cobros.crear',
   'pacientes.ver', 'pacientes.crear', 'pacientes.editar', 'pacientes.cambiar_estado',
-  'horarios.ver', 'horarios.crear'
+  'horarios.ver', 'horarios.crear',
+  -- Spec 002 (HU-12 a HU-16): el Recepcionista consulta, edita y cambia el estado de usuarios.
+  'usuarios.ver', 'usuarios.editar', 'usuarios.cambiar_estado'
 );
 
 -- ESPECIALISTA
@@ -116,11 +118,17 @@ SELECT 5, `id_permiso` FROM `PERMISO` WHERE `nombre` IN (
   'citas.ver', 'pacientes.ver'
 );
 
--- Usuarios (uno o más por rol) con su hash bcrypt de la BD v2.
+-- ============================================================================
+-- Spec 002 · Gestión de usuarios
+-- ============================================================================
+
+-- Usuarios con sus datos personales (al menos uno por rol): datos de PERSONAL y PACIENTE
+-- de la v2 y sus hashes bcrypt. Sofía López queda INACTIVA para la demo de eliminación (HU-17).
 -- Contraseña de demo del administrador: admin@dentalcare.com / Admin2026*
-INSERT INTO `USUARIO` (`id_usuario`, `id_rol`, `email`, `password_hash`, `estado`, `fecha_creacion`) VALUES
-(1,1,'admin@dentalcare.com','$2a$10$QUOB1imQipamM.ht3H2rV.Jw4ywM8z81947SjJHnnBAsjwtppK80.','ACTIVO','2026-09-11 17:50:59'),
-(2,2,'recepcion@dentalcare.com','$2a$10$56a5JL4lJxUT4MpChKL2OOXBt1uU43sfFIBX9GtWjdZ.j1WRMQsQa','ACTIVO','2026-09-11 17:50:59'),
-(3,3,'dr.roberto@dentalcare.com','$2a$10$IeEl1lFiJwZO6f58HU2BIO307X0M8ZTP4MFwyRcyfXm08tWf7AHHq','ACTIVO','2026-09-11 17:50:59'),
-(16,4,'andres.galvis@gmail.com','$2a$10$xPz3BkvtAFmbNbAY2AYC4OZDAZj.moXO554MN0dmgWwe8wKVyRlkW','ACTIVO','2026-09-11 17:40:31'),
-(17,4,'carolina.villa@hotmail.com','$2a$10$s2F.uVE67wm1px1hBPHWiO1ct2zvW9jbsqbwS7r8mAd31n9WEW5Ty','ACTIVO','2026-09-11 17:40:31');
+INSERT INTO `USUARIO` (`id_usuario`, `id_rol`, `nombre`, `apellido`, `correo`, `tipo_documento`, `numero_documento`, `celular`, `direccion`, `ciudad`, `contrasena_hash`, `estado`) VALUES
+( 1, 1, 'Laura', 'Gómez', 'admin@dentalcare.com', 'CC', '1010101001', '3009990001', 'Carrera 50 # 49-20', 'Rionegro', '$2a$10$QUOB1imQipamM.ht3H2rV.Jw4ywM8z81947SjJHnnBAsjwtppK80.', 'ACTIVO'),
+( 2, 2, 'Carlos', 'Pérez', 'recepcion@dentalcare.com', 'CC', '1010101002', '3009990002', 'Calle 47 # 52-15', 'Rionegro', '$2a$10$56a5JL4lJxUT4MpChKL2OOXBt1uU43sfFIBX9GtWjdZ.j1WRMQsQa', 'ACTIVO'),
+( 3, 3, 'Roberto', 'Martínez', 'dr.roberto@dentalcare.com', 'CC', '1010101003', '3009990003', 'Carrera 48 # 45-30', 'Rionegro', '$2a$10$IeEl1lFiJwZO6f58HU2BIO307X0M8ZTP4MFwyRcyfXm08tWf7AHHq', 'ACTIVO'),
+( 4, 3, 'Sofía', 'López', 'dra.sofia@dentalcare.com', 'CC', '1010101004', '3009990004', 'Calle 43 # 55-08', 'Rionegro', '$2a$10$Yq.Uf1ODhBoQhHpY9h1tceo0q7XfPLC8LhevX.0xqi6PiZqIKLKm2', 'INACTIVO'),
+(16, 4, 'Andrés', 'Galvis', 'andres.galvis@gmail.com', 'CC', '1036000101', '3001110001', 'Calle 10 # 43-12', 'Rionegro', '$2a$10$xPz3BkvtAFmbNbAY2AYC4OZDAZj.moXO554MN0dmgWwe8wKVyRlkW', 'ACTIVO'),
+(17, 4, 'Carolina', 'Villa', 'carolina.villa@hotmail.com', 'CC', '1036000102', '3001110002', 'Carrera 70 # 32-45', 'Rionegro', '$2a$10$s2F.uVE67wm1px1hBPHWiO1ct2zvW9jbsqbwS7r8mAd31n9WEW5Ty', 'ACTIVO');
