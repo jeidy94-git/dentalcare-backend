@@ -46,37 +46,37 @@
 
 ### US1: Crear un tratamiento (HU-50 · P1)
 
-- [ ] T009 [P] [US1] Pruebas unitarias de `crear` · `BACKEND/tests/unit/tratamiento.service.test.js` · RF-TRT-01, RF-TRT-02
+- [X] T009 [P] [US1] Pruebas unitarias de `crear` · `BACKEND/tests/unit/tratamiento.service.test.js` · RF-TRT-01, RF-TRT-02
   - Éxito: ACTIVO, con duración de 30 por defecto.
   - Nombre duplicado sin distinguir mayúsculas → 409 (RN-12).
   - Precio < 1.000, con 3 decimales o no numérico → 422 (RN-12).
   - Nombre fuera de 3–40 caracteres → 422.
   - Duración fuera de 15–240 → 422.
-- [ ] T010 [P] [US1] Pruebas de integración · `BACKEND/tests/integration/tratamientos.api.test.js` · HU-50
+- [X] T010 [P] [US1] Pruebas de integración · `BACKEND/tests/integration/tratamientos.api.test.js` · HU-50
   - Escenario 1: «Resina en una superficie», $ 120.000, 45 min → 201 ACTIVO.
   - Escenario 2: el mismo nombre → 409.
   - Escenario 3: precio 999 → 422.
   - El recepcionista no puede crear → 403.
-- [ ] T011 [US1] `tratamiento.service.crear` + controlador + `POST /tratamientos` (`tratamientos.crear`) · `BACKEND/src/services/tratamiento.service.js`, `BACKEND/src/controllers/tratamiento.controller.js`, `BACKEND/src/routes/tratamiento.routes.js` · FR-001, FR-002
+- [X] T011 [US1] `tratamiento.service.crear` + controlador + `POST /tratamientos` (`tratamientos.crear`) · `BACKEND/src/services/tratamiento.service.js`, `BACKEND/src/controllers/tratamiento.controller.js`, `BACKEND/src/routes/tratamiento.routes.js` · FR-001, FR-002
 
 ### US5: Listar los tratamientos (HU-54 · P1)
 
-- [ ] T012 [P] [US5] Pruebas de integración · `BACKEND/tests/integration/tratamientos.api.test.js` · RF-TRT-06
+- [X] T012 [P] [US5] Pruebas de integración · `BACKEND/tests/integration/tratamientos.api.test.js` · RF-TRT-06
   - Escenario 1: nombre, precio (número), descripción, duración y estado, con el inactivo diferenciado.
   - Paginación y filtro `estado`.
   - Escenario 2: sin registros → `[]` y `total` 0.
   - El recepcionista puede listar; un paciente recibe 403.
-- [ ] T013 [US5] `tratamiento.service.listar` + controlador + `GET /tratamientos` y `GET /tratamientos/:id` (`tratamientos.ver`) · `BACKEND/src/services/tratamiento.service.js`, `BACKEND/src/controllers/tratamiento.controller.js`, `BACKEND/src/routes/tratamiento.routes.js` · FR-006
+- [X] T013 [US5] `tratamiento.service.listar` + controlador + `GET /tratamientos` y `GET /tratamientos/:id` (`tratamientos.ver`) · `BACKEND/src/services/tratamiento.service.js`, `BACKEND/src/controllers/tratamiento.controller.js`, `BACKEND/src/routes/tratamiento.routes.js` · FR-006
 
 ### US3: Cambiar el estado de un tratamiento (HU-52 · P1)
 
-- [ ] T014 [P] [US3] Pruebas unitarias de `cambiarEstado` y `exigirActivo` · `BACKEND/tests/unit/tratamiento.service.test.js` · RF-TRT-04
+- [X] T014 [P] [US3] Pruebas unitarias de `cambiarEstado` y `exigirActivo` · `BACKEND/tests/unit/tratamiento.service.test.js` · RF-TRT-04
   - Inactivar y activar.
   - Mismo estado → 409.
   - Estado inválido → 422.
   - `exigirActivo`: activo → lo devuelve; inactivo → 409 `TRATAMIENTO_INACTIVO`; inexistente → 404 (RN-12, SC-002).
-- [ ] T015 [P] [US3] Pruebas de integración de los escenarios 1–2 (desactivar y luego `estado=ACTIVO` en el listado; activar) · `BACKEND/tests/integration/tratamientos.api.test.js` · HU-52
-- [ ] T016 [US3] `tratamiento.service.cambiarEstado` y `exigirActivo` + controlador + `PATCH /tratamientos/:id/estado` (`tratamientos.cambiar_estado`) · `BACKEND/src/services/tratamiento.service.js`, `BACKEND/src/controllers/tratamiento.controller.js`, `BACKEND/src/routes/tratamiento.routes.js` · FR-004
+- [X] T015 [P] [US3] Pruebas de integración de los escenarios 1–2 (desactivar y luego `estado=ACTIVO` en el listado; activar) · `BACKEND/tests/integration/tratamientos.api.test.js` · HU-52
+- [X] T016 [US3] `tratamiento.service.cambiarEstado` y `exigirActivo` + controlador + `PATCH /tratamientos/:id/estado` (`tratamientos.cambiar_estado`) · `BACKEND/src/services/tratamiento.service.js`, `BACKEND/src/controllers/tratamiento.controller.js`, `BACKEND/src/routes/tratamiento.routes.js` · FR-004
 
 ---
 
@@ -84,40 +84,40 @@
 
 ### US2: Editar un tratamiento (HU-51 · P2)
 
-- [ ] T017 [P] [US2] Pruebas unitarias de `actualizar` · `BACKEND/tests/unit/tratamiento.service.test.js` · RF-TRT-03
+- [X] T017 [P] [US2] Pruebas unitarias de `actualizar` · `BACKEND/tests/unit/tratamiento.service.test.js` · RF-TRT-03
   - Éxito con la versión leída.
   - Versión vieja → 409 `DATOS_DESACTUALIZADOS`.
   - Sin `updatedAt` → 422.
   - Precio < 1.000 → 422.
   - Nombre de otro tratamiento → 409; el mismo nombre propio → ok.
-- [ ] T018 [P] [US2] Pruebas de integración · `BACKEND/tests/integration/tratamientos.api.test.js` · HU-51
+- [X] T018 [P] [US2] Pruebas de integración · `BACKEND/tests/integration/tratamientos.api.test.js` · HU-51
   - Escenario 1: `GET /:id` precarga y `PUT` responde 200.
   - Escenario 2: precio < 1.000 → 422 y nombre duplicado → 409.
   - Dos PUT con la misma versión → 409.
   - 404 e `:id` inválido → 422.
-- [ ] T019 [US2] `tratamiento.service.actualizar` + controlador + `PUT /tratamientos/:id` (`tratamientos.editar`) · `BACKEND/src/services/tratamiento.service.js`, `BACKEND/src/controllers/tratamiento.controller.js`, `BACKEND/src/routes/tratamiento.routes.js` · FR-003
+- [X] T019 [US2] `tratamiento.service.actualizar` + controlador + `PUT /tratamientos/:id` (`tratamientos.editar`) · `BACKEND/src/services/tratamiento.service.js`, `BACKEND/src/controllers/tratamiento.controller.js`, `BACKEND/src/routes/tratamiento.routes.js` · FR-003
 
 ### US6: Buscar tratamientos (HU-55 · P2)
 
-- [ ] T020 [P] [US6] Pruebas de integración · `BACKEND/tests/integration/tratamientos.api.test.js` · RF-TRT-07
+- [X] T020 [P] [US6] Pruebas de integración · `BACKEND/tests/integration/tratamientos.api.test.js` · RF-TRT-07
   - Escenario 1: `?q=resina&precioMax=200000` devuelve las resinas.
   - `precioMin` solo.
   - Rango vacío → `[]`.
   - `precioMin` > `precioMax` → 422; precio no numérico → 422.
   - Comodines literales.
-- [ ] T021 [US6] Filtros de precio en `tratamiento.model` y su validación en `tratamiento.service.listar` · `BACKEND/src/models/tratamiento.model.js`, `BACKEND/src/services/tratamiento.service.js` · FR-007
+- [X] T021 [US6] Filtros de precio en `tratamiento.model` y su validación en `tratamiento.service.listar` · `BACKEND/src/models/tratamiento.model.js`, `BACKEND/src/services/tratamiento.service.js` · FR-007
 
 ### US4: Eliminar un tratamiento (HU-53 · P3)
 
-- [ ] T022 [P] [US4] Pruebas unitarias de `eliminar` · `BACKEND/tests/unit/tratamiento.service.test.js` · RF-TRT-05
+- [X] T022 [P] [US4] Pruebas unitarias de `eliminar` · `BACKEND/tests/unit/tratamiento.service.test.js` · RF-TRT-05
   - Sin uso → elimina.
   - Con un verificador falso de `citas` → 409 `TRATAMIENTO_EN_USO` con `sugerencia: 'desactivar'` (RN-13).
   - Inexistente → 404.
-- [ ] T023 [P] [US4] Pruebas de integración · `BACKEND/tests/integration/tratamientos.api.test.js` · HU-53
+- [X] T023 [P] [US4] Pruebas de integración · `BACKEND/tests/integration/tratamientos.api.test.js` · HU-53
   - Escenario 1: un tratamiento nunca usado → 200 y desaparece.
   - Escenario 2: con un verificador de uso registrado en la prueba → 409 y sigue existiendo.
   - El recepcionista → 403.
-- [ ] T024 [US4] `tratamiento.service.eliminar` + controlador + `DELETE /tratamientos/:id` (`tratamientos.eliminar`) · `BACKEND/src/services/tratamiento.service.js`, `BACKEND/src/controllers/tratamiento.controller.js`, `BACKEND/src/routes/tratamiento.routes.js` · FR-005
+- [X] T024 [US4] `tratamiento.service.eliminar` + controlador + `DELETE /tratamientos/:id` (`tratamientos.eliminar`) · `BACKEND/src/services/tratamiento.service.js`, `BACKEND/src/controllers/tratamiento.controller.js`, `BACKEND/src/routes/tratamiento.routes.js` · FR-005
 
 ---
 
