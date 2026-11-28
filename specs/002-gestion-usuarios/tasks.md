@@ -182,7 +182,7 @@
 - [X] T041 [P] Ejecutar `quickstart.md` contra el servidor real y `dentalcare_dev` · `specs/002-gestion-usuarios/quickstart.md`
 - [X] T042 `npm run test:coverage` en verde; RN-04, RN-05, RN-26 y RN-27 con caso de éxito y de rechazo · `BACKEND/`
 - [X] T043 `/speckit.analyze`: FR-001..014 y RN con tarea y prueba; escenarios HU-11..HU-19; sin SQL fuera de `models/`; sin `contrasena_hash` en ninguna respuesta · `specs/002-gestion-usuarios/`
-- [ ] T044 Abrir el PR `feature/002-gestion-usuarios` → `develop` con la trazabilidad HU/RF y hacer el merge · GitHub
+- [X] T044 Abrir el PR `feature/002-gestion-usuarios` → `develop` con la trazabilidad HU/RF y hacer el merge · GitHub
 
 ---
 
