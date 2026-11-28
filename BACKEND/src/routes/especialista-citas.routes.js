@@ -6,9 +6,14 @@
 
 const { Router } = require('express');
 const autenticar = require('../middlewares/autenticar');
+const autorizar = require('../middlewares/autorizar');
+const cita = require('../controllers/cita.controller');
 
 const router = Router();
 
 router.use(autenticar);
+
+router.get('/me/citas', cita.misCitasEspecialista); //                                         HU-66
+router.get('/:id/disponibilidad', autorizar('citas.ver'), cita.disponibilidadEspecialista); //  HU-56
 
 module.exports = router;

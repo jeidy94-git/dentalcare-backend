@@ -6,9 +6,15 @@
 
 const { Router } = require('express');
 const autenticar = require('../middlewares/autenticar');
+const portal = require('../controllers/portal-citas.controller');
 
 const router = Router();
 
 router.use(autenticar);
+
+router.get('/me/citas', portal.misCitas); //                         HU-67
+router.post('/me/citas', portal.solicitar); //                       HU-68
+router.put('/me/citas/:id', portal.reprogramar); //                  HU-69
+router.patch('/me/citas/:id/cancelacion', portal.cancelar); //       HU-69
 
 module.exports = router;

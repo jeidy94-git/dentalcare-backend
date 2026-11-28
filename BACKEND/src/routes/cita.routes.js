@@ -6,11 +6,22 @@
 
 const { Router } = require('express');
 const autenticar = require('../middlewares/autenticar');
-// El servicio se carga aquí para registrar sus verificadores (specs 002 y 007) al arrancar la app.
-require('../services/cita.service');
+const autorizar = require('../middlewares/autorizar');
+const cita = require('../controllers/cita.controller');
 
 const router = Router();
 
 router.use(autenticar);
+
+router.get('/festivos', cita.festivosDelAnio); //                                                     FR-027
+router.get('/', autorizar('citas.ver'), cita.listar); //                                              HU-57, HU-59
+router.post('/', autorizar('citas.crear'), cita.crear); //                                            HU-56
+router.get('/:id', autorizar('citas.ver'), cita.obtener); //                                          HU-58
+router.put('/:id', autorizar('citas.editar'), cita.actualizar); //                                    HU-60
+router.delete('/:id', autorizar('citas.eliminar'), cita.eliminar); //                                 HU-61
+router.patch('/:id/estado', autorizar('citas.cambiar_estado'), cita.cambiarEstado); //                HU-62
+router.get('/:id/tratamientos', autorizar('citas.ver'), cita.listarTratamientos); //                  HU-65
+router.post('/:id/tratamientos', autorizar('citas.editar'), cita.agregarTratamientos); //             HU-63
+router.delete('/:id/tratamientos/:idTratamiento', autorizar('citas.editar'), cita.quitarTratamiento); // HU-64
 
 module.exports = router;

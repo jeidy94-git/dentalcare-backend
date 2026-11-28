@@ -51,6 +51,10 @@ configurar('especialistas', { obtener, idPorUsuario, listarActivos });
 | 002 (HU-16 esc. 3: reasignar antes de inactivar) | Verificador `citas_futuras` | Ya registrado en `pendientes.service` |
 | 007 (RN-13: no eliminar tratamientos usados) | Verificador `citas` | Ya registrado en `tratamientoService.usos` |
 
+Ambas funciones devuelven objetos `Cita` del contrato de la API (con `tratamientos`, `total`, `recordatorio` y `acciones`). Uso: `const citaService = require('./cita.service');`.
+
+**Para la 009**: la v2 impedía eliminar una cita con consulta registrada (`CITA_CON_CONSULTA`). Hoy la 008 bloquea la eliminación de citas REALIZADAS o cobradas (puerto `cobros`). Si la 009 permite consultas en citas canceladas, debe pedir un puerto adicional para esa verificación.
+
 ## 4. Rutas compartidas
 
 La 008 monta enrutadores **adicionales** en rutas que también usarán ustedes:

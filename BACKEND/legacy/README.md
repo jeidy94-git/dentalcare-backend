@@ -9,7 +9,6 @@ Cada spec reescribe su parte en `src/` con las capas `routes → controllers →
 | `services/especialista.js`, `models/Especialista.js` | 004-especialistas |
 | `services/horario.js`, `services/novedadOperativa.js`, `models/Horario.js`, `models/NovedadOperativa.js` | 005-horarios-novedades |
 | `services/paciente.js`, `models/Paciente.js` | 006-pacientes |
-| `services/cita.js`, `models/Cita.js` | 008-citas |
 | `services/historiaClinica.js`, `services/consulta.js`, `services/odontograma.js` y sus modelos (`HistoriaClinica`, `Consulta`, `ConsultaServicio`, `Odontograma`, `Diente`) | 009-historia-clinica |
 | `services/venta.js`, `services/metodoPago.js`, `models/Venta.js`, `models/PagoVenta.js`, `models/MetodoPago.js` | 010-cobros-pagos |
 | `services/tablero.js` | 012-tablero-indicadores |
@@ -22,5 +21,8 @@ Cada spec reescribe su parte en `src/` con las capas `routes → controllers →
 | 002 | `services/usuario.js`, `services/personal.js`, `models/Usuario.js`, `models/Personal.js` (la tabla PERSONAL desaparece) |
 | 003 | `services/acceso.js`, `services/logAuditoria.js`, `models/PasswordReset.js` (ahora TOKEN_RECUPERACION), `models/LogAuditoria.js` |
 | 007 | `services/servicio.js`, `models/Servicio.js` (la tabla SERVICIO pasa a ser TRATAMIENTO) |
+| 008 | `services/cita.js`, `models/Cita.js` (CITA se rediseña: fecha + hora_inicio/hora_fin, varios tratamientos en CITA_TRATAMIENTO) |
 
 Además, en la v2 los datos personales del personal estaban en PERSONAL y en el código usaban `email`/`password_hash`. Desde la spec 002 viven en USUARIO como `correo`/`contrasena_hash`.
+
+**Pendiente para la spec 009**: la v2 impedía eliminar una cita con consulta registrada (`CITA_CON_CONSULTA`). La 008 ya bloquea las citas REALIZADAS o cobradas; si la 009 registra consultas en citas canceladas, debe agregar esa verificación (ver `specs/008-citas/contracts/integracion-004-005-006.md`).

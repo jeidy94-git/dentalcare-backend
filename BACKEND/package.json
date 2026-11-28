@@ -14,7 +14,8 @@
     "test:watch": "jest --selectProjects unit --watch",
     "test:coverage": "jest --runInBand --coverage",
     "test:postman": "node scripts/postman.js",
-    "postman:generar": "node scripts/generar-postman.js"
+    "postman:generar": "node scripts/generar-postman.js",
+    "recordatorios": "node scripts/recordatorios.js"
   },
   "jest": {
     "collectCoverageFrom": [

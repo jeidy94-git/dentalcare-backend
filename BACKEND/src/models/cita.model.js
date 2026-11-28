@@ -140,6 +140,11 @@ async function bloquearPaciente(idPaciente, ejecutor) {
     await ejecutor.ejecutarConsulta('SELECT id_paciente FROM PACIENTE WHERE id_paciente = ? FOR UPDATE', [idPaciente]);
 }
 
+/** Serializa los cambios de tratamientos de una misma cita (HU-64: nunca quedar sin tratamientos). */
+async function bloquearCita(idCita, ejecutor) {
+    await ejecutor.ejecutarConsulta('SELECT id_cita FROM CITA WHERE id_cita = ? FOR UPDATE', [idCita]);
+}
+
 async function crear(d, ejecutor = db) {
     const r = await ejecutor.ejecutarConsulta(
         `INSERT INTO CITA (id_paciente, id_especialista, fecha, hora_inicio, hora_fin, descripcion, estado, origen)
@@ -253,6 +258,7 @@ module.exports = {
     ocupadosDelDia,
     bloquearEspecialista,
     bloquearPaciente,
+    bloquearCita,
     crear,
     actualizarConVersion,
     agregarTratamientos,
