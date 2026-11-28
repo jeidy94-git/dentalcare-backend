@@ -13,7 +13,7 @@ const Especialista = require('../models/Especialista');
 const Horario = require('../models/Horario');
 const ErrorNegocio = require('../utils/ErrorNegocio');
 const personalService = require('./personal');
-const rolService = require('./rol');
+const rolService = require('./rol.service');
 const usuarioService = require('./usuario');
 const { Validador, paginar } = require('../utils/validacion');
 

@@ -2,11 +2,26 @@
 
 **Feature Branch**: `001-roles-permisos`  
 **Created**: 2026-11-21  
-**Status**: Draft  
+**Status**: Clarificada (2026-11-27)  
 **Proyecto**: Sistema de Gestión del Consultorio Odontológico (Centro Odontológico (Rionegro)) · **SRS**: `SRS-Centro_Odontologico-v2.0.md` §4.1 · **Historias**: HU-01 – HU-10  
 **Input**: "Administra los roles y los permisos que cada rol tiene sobre los módulos; un módulo puede tener varios permisos (ver, crear, editar, cambiar estado, eliminar). Actores: Administrador."
 
 > Spec generada a partir del SRS v2.0 y de las historias de usuario del proyecto. Respeta la estructura de `spec-template.md` de spec-kit; los encabezados van en español con su equivalente en inglés. Antes de `/speckit.plan`, ejecute `/speckit.clarify` si hay marcas `[NEEDS CLARIFICATION]`.
+
+## Aclaraciones (Clarifications)
+
+### Sesión 2026-11-27 (Product Owner)
+
+- Q: ¿Qué modelo de catálogo de permisos se usa, el de la spec (módulo + acción) o los 11 permisos gruesos de la BD actual? → A: El de la spec. `PERMISO` tiene `modulo` + `accion` y su `nombre` es `modulo.accion` (p. ej. `citas.ver`). El catálogo semilla actual se reemplaza y el cambio se registra en `CAMBIOS.md`.
+- Q: ¿Cómo detecta el servidor que el rol cambió mientras el formulario de edición estaba abierto (FR-004)? → A: Por bloqueo optimista con `ROL.updated_at`. El cliente reenvía el `updatedAt` que recibió al abrir el formulario; si no coincide con el actual, el servidor responde 409 `DATOS_DESACTUALIZADOS`. El límite de 20 minutos lo aplica el frontend, que obliga a recargar.
+- Q: ¿Se puede eliminar un rol que solo tiene usuarios inactivos (HU-07)? → A: No. Un rol se elimina físicamente solo si no tiene **ningún** usuario (ni activo ni inactivo), porque `USUARIO.id_rol` es obligatorio. En otro caso responde 409 indicando cuántos usuarios tiene.
+- Q: ¿Cómo se cumple RNF-SEG-04 (403 sin permiso) si el inicio de sesión es de la spec 003? → A: Esta spec crea los middlewares transversales `autenticar` (verifica el JWT Bearer) y `autorizar('<modulo>.<accion>')`. Los permisos se leen de la BD en cada petición, no del token, para que FR-016 aplique en la siguiente petición. El endpoint de login llega en la spec 003; mientras tanto, las pruebas firman los tokens directamente.
+- Q: ¿Se pueden retirar del rol ADMINISTRADOR los permisos de administración de roles? → A: No. Se agrega **RN-04**: los permisos `roles.*` del rol base ADMINISTRADOR están protegidos, porque sin ellos nadie podría volver a administrar roles.
+- Decisiones derivadas (sin regla de negocio nueva):
+  - `DELETE` responde 200 con `{ "eliminado": true }` (constitución v1.0.1).
+  - `PUT /roles/:id/permisos` reemplaza el conjunto completo de permisos del rol (seleccionar o deseleccionar en la misma vista, HU-08 y HU-10).
+  - El estado se guarda como `ACTIVO`/`INACTIVO`, igual que el resto de la BD; la API acepta cualquier combinación de mayúsculas y minúsculas.
+  - Los roles base se marcan con la columna `es_base`.
 
 ## Escenarios de usuario y pruebas (User Scenarios & Testing) *(obligatorio)*
 
@@ -103,7 +118,7 @@
 **Escenarios de aceptación (Acceptance Scenarios)**:
 
 1. **Dado** un rol sin usuarios, **cuando** lo elimino y confirmo, **entonces** se elimina y la lista se actualiza.
-2. **Dado** un rol con usuarios activos, **cuando** intento eliminarlo, **entonces** el sistema lo impide (409).
+2. **Dado** un rol con usuarios (activos o inactivos), **cuando** intento eliminarlo, **entonces** el sistema lo impide e indica cuántos usuarios tiene (409).
 3. **Dado** un rol base, **cuando** intento eliminarlo, **entonces** el sistema lo impide.
 
 ### Historia 8 — Asignar permisos a un rol (Prioridad: P1) · HU-08
@@ -149,6 +164,7 @@
 
 - Formulario de edición abierto más de 20 minutos: al guardar, el sistema informa que los datos pudieron cambiar y pide recargar (409).
 - Se intenta retirar el último permiso del rol: se rechaza.
+- Se intenta quitar al rol ADMINISTRADOR un permiso `roles.*`, ya sea retirándolo o reemplazando su lista: se rechaza (409, RN-04).
 
 ## Requerimientos (Requirements) *(obligatorio)*
 
@@ -157,7 +173,7 @@
 - **FR-001**: El sistema DEBE registrar roles con nombre (máximo 40), descripción (máximo 120), estado y uno o más permisos. *(RF-ROL-01 · HU-01)*
 - **FR-002**: El sistema DEBE rechazar nombres de rol duplicados y mostrar mensaje de éxito o de error. *(RF-ROL-02 · HU-01)*
 - **FR-003**: El sistema DEBE permitir editar nombre, descripción y permisos de un rol con el formulario precargado. *(RF-ROL-03 · HU-02)*
-- **FR-004**: El sistema DEBE rechazar la edición cuando el rol haya cambiado desde que se abrió el formulario o el formulario supere 20 minutos abierto, pidiendo recargar. *(RF-ROL-04 · HU-02)*
+- **FR-004**: El sistema DEBE rechazar la edición (409 `DATOS_DESACTUALIZADOS`) cuando el `updatedAt` enviado no coincida con el del rol, es decir, cuando el rol cambió desde que se abrió el formulario. El frontend DEBE recargar el formulario cuando supere 20 minutos abierto. *(RF-ROL-04 · HU-02)*
 - **FR-005**: El sistema DEBE validar campos vacíos, tipos y nombres duplicados al editar. *(RF-ROL-05 · HU-02)*
 - **FR-006**: El sistema DEBE listar todos los roles con nombre, estado y acciones, diferenciando visualmente los inactivos y limitando sus acciones. *(RF-ROL-06 · HU-03)*
 - **FR-007**: El sistema DEBE mostrar el detalle de un rol con nombre, descripción, usuarios asociados, módulos y permisos, con acceso directo a su edición. *(RF-ROL-07 · HU-04)*
@@ -165,13 +181,14 @@
 - **FR-009**: El sistema DEBE cambiar el estado de un rol con confirmación previa. *(RF-ROL-09 · HU-06)*
 - **FR-010**: El sistema DEBE desactivar los usuarios asociados al desactivar un rol, informando cuántos se afectarán antes de confirmar. *(RF-ROL-10 · HU-06)*
 - **FR-011**: El sistema DEBE impedir desactivar roles base. *(RF-ROL-11 · HU-06)*
-- **FR-012**: El sistema DEBE eliminar roles sin usuarios activos, con confirmación, y retornar la lista actualizada. *(RF-ROL-12 · HU-07)*
-- **FR-013**: El sistema DEBE impedir eliminar roles con usuarios activos o roles base. *(RF-ROL-13 · HU-07)*
+- **FR-012**: El sistema DEBE eliminar roles sin usuarios, con confirmación, y retornar la lista actualizada. *(RF-ROL-12 · HU-07)*
+- **FR-013**: El sistema DEBE impedir eliminar roles con usuarios (activos o inactivos) o roles base. *(RF-ROL-13 · HU-07)*
 - **FR-014**: El sistema DEBE mostrar todos los permisos existentes y asociar al rol los seleccionados, admitiendo varios permisos por módulo. *(RF-ROL-14 · HU-08)*
 - **FR-015**: El sistema DEBE exigir al menos un permiso asociado al rol. *(RF-ROL-15 · HU-08)*
-- **FR-016**: El sistema DEBE desasociar permisos de un rol y limitar inmediatamente las funciones de sus usuarios. *(RF-ROL-16 · HU-09)*
+- **FR-016**: El sistema DEBE desasociar permisos de un rol y limitar inmediatamente las funciones de sus usuarios; por eso los permisos se consultan en la BD en cada petición autenticada. *(RF-ROL-16 · HU-09)*
 - **FR-017**: El sistema DEBE impedir retirar el último permiso de un rol. *(RF-ROL-17 · HU-09)*
 - **FR-018**: El sistema DEBE listar los permisos de un rol con su módulo y permitir seleccionarlos o deseleccionarlos desde la misma vista. *(RF-ROL-18 · HU-10)*
+- **FR-019**: El sistema DEBE impedir que el rol base ADMINISTRADOR pierda cualquiera de los permisos `roles.*`, al retirar un permiso, al reemplazar sus permisos o al editar el rol, y responder 409 `PERMISO_PROTEGIDO`. *(RN-04 · HU-02, HU-08, HU-09)*
 
 ### Requerimientos no funcionales aplicables
 
@@ -181,8 +198,8 @@ Aplican todos los principios de `constitution.md` y los RNF transversales del SR
 
 ### Entidades clave (Key Entities)
 
-- **Rol**: Perfil de acceso. Atributos: id_rol, nombre, descripcion, es_base, estado, updated_at.
-- **Permiso**: Permiso del catálogo. Atributos: id_permiso, modulo, accion, nombre.
+- **Rol**: Perfil de acceso. Atributos: id_rol, nombre_rol, descripcion, es_base, estado, created_at, updated_at.
+- **Permiso**: Permiso del catálogo. Atributos: id_permiso, modulo, accion, nombre (`modulo.accion`), descripcion.
 - **RolPermiso**: Permisos del rol (tabla intermedia). Atributos: id_rol, id_permiso, PK compuesta.
 
 ## Criterios de éxito (Success Criteria) *(obligatorio)*
@@ -262,7 +279,8 @@ Detalle orientativo para el plan técnico. No reemplaza las decisiones del plan,
 
 - **RN-01**: El sistema arranca con los roles base Administrador, Recepcionista, Especialista y Paciente; los roles base no se eliminan.
 - **RN-02**: Todo rol tiene al menos un permiso; el nombre del rol es único.
-- **RN-03**: Al inactivar un rol se inactivan sus usuarios (previa confirmación); no se elimina un rol con usuarios activos ni un rol base.
+- **RN-03**: Al inactivar un rol se inactivan sus usuarios (previa confirmación); no se elimina un rol con usuarios (activos o inactivos) ni un rol base.
+- **RN-04**: El rol base ADMINISTRADOR conserva siempre los permisos `roles.ver`, `roles.crear`, `roles.editar`, `roles.cambiar_estado` y `roles.eliminar`; no se le pueden retirar.
 
 **Validaciones de campos por historia:**
 

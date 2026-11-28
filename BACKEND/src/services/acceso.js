@@ -17,8 +17,8 @@ const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const ErrorNegocio = require('../utils/ErrorNegocio');
 const usuarioService = require('./usuario');
-const permisoService = require('./permiso');
-const rolService = require('./rol');
+const permisoService = require('./permiso.service');
+const rolService = require('./rol.service');
 const pacienteService = require('./paciente');
 const logAuditoria = require('./logAuditoria');
 

@@ -1,17 +1,126 @@
 -- ============================================================================
 -- DentalCare · Datos semilla
 -- ----------------------------------------------------------------------------
--- Entregable C9. Ejecutar DESPUÉS de schema.sql.
+-- Entregable C9. Ejecutar DESPUÉS de schema.sql y sobre la misma base.
 -- Constitución (principio VI): al menos 5 registros realistas por recurso
 -- y un usuario por rol (Administrador, Recepcionista, Especialista, Paciente).
 -- Contraseñas SIEMPRE como hash bcrypt (costo >= 10), nunca en texto plano.
 --
--- Cada spec agrega aquí sus datos en su rama feature/.
+-- Cada spec agrega aquí sus datos en su rama feature/ (ver CAMBIOS.md).
 --
--- Uso:  mysql -u root -p dentalcare_bd < seed.sql
+-- Uso:  mysql -u root -p dentalcare_dev < seed.sql
 -- ============================================================================
 
-USE `dentalcare_bd`;
 SET NAMES utf8mb4;
 
--- (pendiente) Datos por spec.
+-- ============================================================================
+-- Spec 001 · Roles y permisos
+-- ============================================================================
+
+-- Roles base (es_base = 1, RN-01) + un rol no base sin usuarios para la demo.
+INSERT INTO `ROL` (`id_rol`, `nombre_rol`, `descripcion`, `es_base`, `estado`) VALUES
+(1, 'ADMINISTRADOR', 'Acceso total al sistema',             1, 'ACTIVO'),
+(2, 'RECEPCIONISTA', 'Gestión de citas, pacientes y cobros', 1, 'ACTIVO'),
+(3, 'ESPECIALISTA',  'Atención clínica y odontograma',       1, 'ACTIVO'),
+(4, 'PACIENTE',      'Acceso al portal del paciente',        1, 'ACTIVO'),
+(5, 'AUXILIAR',      'Apoyo clínico en consultorio',         0, 'ACTIVO');
+
+-- Catálogo modulo.accion (research R-01): 10 módulos × 5 acciones + cobros.anular + tablero.ver = 52.
+INSERT INTO `PERMISO` (`id_permiso`, `modulo`, `accion`, `nombre`, `descripcion`) VALUES
+( 1, 'roles',             'ver',            'roles.ver',                 'Ver roles'),
+( 2, 'roles',             'crear',          'roles.crear',               'Crear roles'),
+( 3, 'roles',             'editar',         'roles.editar',              'Editar roles'),
+( 4, 'roles',             'cambiar_estado', 'roles.cambiar_estado',      'Cambiar el estado de roles'),
+( 5, 'roles',             'eliminar',       'roles.eliminar',            'Eliminar roles'),
+( 6, 'usuarios',          'ver',            'usuarios.ver',              'Ver usuarios'),
+( 7, 'usuarios',          'crear',          'usuarios.crear',            'Crear usuarios'),
+( 8, 'usuarios',          'editar',         'usuarios.editar',           'Editar usuarios'),
+( 9, 'usuarios',          'cambiar_estado', 'usuarios.cambiar_estado',   'Cambiar el estado de usuarios'),
+(10, 'usuarios',          'eliminar',       'usuarios.eliminar',         'Eliminar usuarios'),
+(11, 'especialistas',     'ver',            'especialistas.ver',         'Ver especialistas'),
+(12, 'especialistas',     'crear',          'especialistas.crear',       'Crear especialistas'),
+(13, 'especialistas',     'editar',         'especialistas.editar',      'Editar especialistas'),
+(14, 'especialistas',     'cambiar_estado', 'especialistas.cambiar_estado', 'Cambiar el estado de especialistas'),
+(15, 'especialistas',     'eliminar',       'especialistas.eliminar',    'Eliminar especialistas'),
+(16, 'horarios',          'ver',            'horarios.ver',              'Ver horarios y novedades'),
+(17, 'horarios',          'crear',          'horarios.crear',            'Crear horarios y novedades'),
+(18, 'horarios',          'editar',         'horarios.editar',           'Editar horarios y novedades'),
+(19, 'horarios',          'cambiar_estado', 'horarios.cambiar_estado',   'Cambiar el estado de horarios y novedades'),
+(20, 'horarios',          'eliminar',       'horarios.eliminar',         'Eliminar horarios y novedades'),
+(21, 'pacientes',         'ver',            'pacientes.ver',             'Ver pacientes'),
+(22, 'pacientes',         'crear',          'pacientes.crear',           'Crear pacientes'),
+(23, 'pacientes',         'editar',         'pacientes.editar',          'Editar pacientes'),
+(24, 'pacientes',         'cambiar_estado', 'pacientes.cambiar_estado',  'Cambiar el estado de pacientes'),
+(25, 'pacientes',         'eliminar',       'pacientes.eliminar',        'Eliminar pacientes'),
+(26, 'tratamientos',      'ver',            'tratamientos.ver',          'Ver tratamientos'),
+(27, 'tratamientos',      'crear',          'tratamientos.crear',        'Crear tratamientos'),
+(28, 'tratamientos',      'editar',         'tratamientos.editar',       'Editar tratamientos'),
+(29, 'tratamientos',      'cambiar_estado', 'tratamientos.cambiar_estado', 'Cambiar el estado de tratamientos'),
+(30, 'tratamientos',      'eliminar',       'tratamientos.eliminar',     'Eliminar tratamientos'),
+(31, 'citas',             'ver',            'citas.ver',                 'Ver citas'),
+(32, 'citas',             'crear',          'citas.crear',               'Crear citas'),
+(33, 'citas',             'editar',         'citas.editar',              'Editar citas'),
+(34, 'citas',             'cambiar_estado', 'citas.cambiar_estado',      'Cambiar el estado de citas'),
+(35, 'citas',             'eliminar',       'citas.eliminar',            'Eliminar citas'),
+(36, 'historia-clinica',  'ver',            'historia-clinica.ver',      'Ver historias clínicas'),
+(37, 'historia-clinica',  'crear',          'historia-clinica.crear',    'Crear historias clínicas'),
+(38, 'historia-clinica',  'editar',         'historia-clinica.editar',   'Editar historias clínicas'),
+(39, 'historia-clinica',  'cambiar_estado', 'historia-clinica.cambiar_estado', 'Cambiar el estado de historias clínicas'),
+(40, 'historia-clinica',  'eliminar',       'historia-clinica.eliminar', 'Eliminar historias clínicas'),
+(41, 'cobros',            'ver',            'cobros.ver',                'Ver cobros y pagos'),
+(42, 'cobros',            'crear',          'cobros.crear',              'Crear cobros y pagos'),
+(43, 'cobros',            'editar',         'cobros.editar',             'Editar cobros y pagos'),
+(44, 'cobros',            'cambiar_estado', 'cobros.cambiar_estado',     'Cambiar el estado de cobros y pagos'),
+(45, 'cobros',            'eliminar',       'cobros.eliminar',           'Eliminar cobros y pagos'),
+(46, 'insumos',           'ver',            'insumos.ver',               'Ver insumos'),
+(47, 'insumos',           'crear',          'insumos.crear',             'Crear insumos'),
+(48, 'insumos',           'editar',         'insumos.editar',            'Editar insumos'),
+(49, 'insumos',           'cambiar_estado', 'insumos.cambiar_estado',    'Cambiar el estado de insumos'),
+(50, 'insumos',           'eliminar',       'insumos.eliminar',          'Eliminar insumos'),
+(51, 'cobros',            'anular',         'cobros.anular',             'Anular cobros y pagos'),
+(52, 'tablero',           'ver',            'tablero.ver',               'Ver el tablero de indicadores');
+
+-- Asignación de transición desde los permisos de la BD v2 (research R-02).
+-- Cada spec la confirma al implementar su módulo. Todo rol tiene al menos un permiso (RN-02).
+
+-- ADMINISTRADOR: todo el catálogo (incluye roles.*, protegidos por RN-04).
+INSERT INTO `ROL_PERMISO` (`id_rol`, `id_permiso`)
+SELECT 1, `id_permiso` FROM `PERMISO`;
+
+-- RECEPCIONISTA
+INSERT INTO `ROL_PERMISO` (`id_rol`, `id_permiso`)
+SELECT 2, `id_permiso` FROM `PERMISO` WHERE `nombre` IN (
+  'citas.ver', 'citas.crear', 'citas.cambiar_estado',
+  'cobros.ver', 'cobros.crear',
+  'pacientes.ver', 'pacientes.crear', 'pacientes.editar', 'pacientes.cambiar_estado',
+  'horarios.ver', 'horarios.crear'
+);
+
+-- ESPECIALISTA
+INSERT INTO `ROL_PERMISO` (`id_rol`, `id_permiso`)
+SELECT 3, `id_permiso` FROM `PERMISO` WHERE `nombre` IN (
+  'citas.ver', 'citas.crear', 'citas.cambiar_estado',
+  'historia-clinica.ver', 'historia-clinica.crear',
+  'horarios.ver', 'horarios.crear'
+);
+
+-- PACIENTE
+INSERT INTO `ROL_PERMISO` (`id_rol`, `id_permiso`)
+SELECT 4, `id_permiso` FROM `PERMISO` WHERE `nombre` IN (
+  'citas.ver', 'citas.crear', 'citas.cambiar_estado'
+);
+
+-- AUXILIAR (rol de demostración, no base)
+INSERT INTO `ROL_PERMISO` (`id_rol`, `id_permiso`)
+SELECT 5, `id_permiso` FROM `PERMISO` WHERE `nombre` IN (
+  'citas.ver', 'pacientes.ver'
+);
+
+-- Usuarios (uno o más por rol) con su hash bcrypt de la BD v2.
+-- Contraseña de demo del administrador: admin@dentalcare.com / Admin2026*
+INSERT INTO `USUARIO` (`id_usuario`, `id_rol`, `email`, `password_hash`, `estado`, `fecha_creacion`) VALUES
+(1,1,'admin@dentalcare.com','$2a$10$QUOB1imQipamM.ht3H2rV.Jw4ywM8z81947SjJHnnBAsjwtppK80.','ACTIVO','2026-09-11 17:50:59'),
+(2,2,'recepcion@dentalcare.com','$2a$10$56a5JL4lJxUT4MpChKL2OOXBt1uU43sfFIBX9GtWjdZ.j1WRMQsQa','ACTIVO','2026-09-11 17:50:59'),
+(3,3,'dr.roberto@dentalcare.com','$2a$10$IeEl1lFiJwZO6f58HU2BIO307X0M8ZTP4MFwyRcyfXm08tWf7AHHq','ACTIVO','2026-09-11 17:50:59'),
+(16,4,'andres.galvis@gmail.com','$2a$10$xPz3BkvtAFmbNbAY2AYC4OZDAZj.moXO554MN0dmgWwe8wKVyRlkW','ACTIVO','2026-09-11 17:40:31'),
+(17,4,'carolina.villa@hotmail.com','$2a$10$s2F.uVE67wm1px1hBPHWiO1ct2zvW9jbsqbwS7r8mAd31n9WEW5Ty','ACTIVO','2026-09-11 17:40:31');
