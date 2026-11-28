@@ -5,8 +5,8 @@ Una spec por módulo, generadas desde `SRS-Centro_Odontologico-v2.0.md` y `histo
 ## Cómo usarlas con GitHub spec-kit
 
 1. Inicialice spec-kit en el repositorio del proyecto: `specify init . --ai <agente>` (o `uvx --from git+https://github.com/github/spec-kit.git specify init .`).
-2. Copie `../constitution.md` en `.specify/memory/constitution.md` (o pásele su contenido a `/speckit.constitution`).
-3. Copie esta carpeta `specs/` en la raíz del repositorio. Para cada módulo cree la rama con el mismo nombre de la carpeta: `git checkout -b 001-...`.
+2. La constitución ya está en `.specify/memory/constitution.md`.
+3. Las specs ya están en `specs/`. Para cada módulo cree la rama desde `develop` con el nombre `feature/<carpeta>`: `git checkout develop && git checkout -b feature/001-...`.
 4. En la rama del módulo: `/speckit.clarify` (si hay `[NEEDS CLARIFICATION]`) → `/speckit.plan` → `/speckit.tasks` → `/speckit.analyze` → `/speckit.implement`.
 5. No use `/speckit.specify` para reescribir estas specs: si algo cambia, edítelas a mano y registre el cambio en el SRS (los IDs `RF-` son la trazabilidad).
 

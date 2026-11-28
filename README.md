@@ -18,7 +18,9 @@ Sistema de gestión del consultorio odontológico. Monolito **Node.js 20 + Expre
 │   │   └── utils/          Contrato de respuesta, validaciones, errores
 │   └── tests/              Jest + Supertest
 ├── FRONTEND/
-├── SRS/                    SRS, historias de usuario, constitución y specs
+├── .specify/memory/        constitution.md (Spec-Kit)
+├── specs/NNN-modulo/       spec.md · plan.md · tasks.md (una carpeta por spec)
+├── SRS/                    SRS, historias de usuario y script SQL original
 ├── schema.sql              Estructura de la base de datos
 ├── seed.sql                Datos semilla
 ├── CAMBIOS.md              Registro de cambios de la base de datos

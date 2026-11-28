@@ -1,6 +1,8 @@
 <!--
 Sync Impact Report
-- Versión: 1.0.0 (ratificación inicial)
+- Versión: 1.0.0 → 1.0.1 (PARCHE: aclaraciones)
+- Principio II: DELETE responde 200 con sobre completo en lugar de 204 (204 no admite cuerpo y contradecía el sobre uniforme)
+- Restricciones tecnológicas: control de versiones con Gitflow (main ← develop ← feature/NNN-modulo)
 - Principios: I–VII definidos
 - Plantillas a revisar: .specify/templates/plan-template.md (Constitution Check), spec-template.md, tasks-template.md
 - Pendientes: ninguno
@@ -23,7 +25,7 @@ Esta constitución fija los principios no negociables con los que se especifica,
 
 - El sistema es **una sola aplicación Node.js + Express** (monolito) que expone una API REST bajo `/api/v1` y sirve el frontend estático. Un solo despliegue, una sola base de datos MySQL.
 - Organización por módulo de dominio (uno por spec) y por capas: `routes → controllers → services → repositories`. Los controladores no contienen SQL ni reglas de negocio; los servicios contienen las reglas (`RN-`); los repositorios contienen solo SQL.
-- Diseño REST: recursos en plural y kebab-case (`/api/v1/<recursos>`, `/api/v1/<recursos>/:id`), verbos HTTP con su semántica (GET consulta, POST crea → 201, PUT/PATCH actualiza → 200, DELETE elimina → 204). Las acciones de estado usan `PATCH /<recursos>/:id/estado`.
+- Diseño REST: recursos en plural y kebab-case (`/api/v1/<recursos>`, `/api/v1/<recursos>/:id`), verbos HTTP con su semántica (GET consulta, POST crea → 201, PUT/PATCH actualiza → 200, DELETE elimina → 200 con `{ "ok": true, "data": { "eliminado": true }, "meta": null, "error": null }`; no se usa 204 porque no admite cuerpo y rompería el sobre uniforme). Las acciones de estado usan `PATCH /<recursos>/:id/estado`.
 - Respuesta uniforme `{ "ok": true|false, "data": …, "meta": { "page", "limit", "total" }, "error": { "code", "message", "details" } }`. Códigos: 400 petición mal formada, 401 sin token o token inválido, 403 sin permiso, 404 no existe, 409 conflicto (duplicado, estado inválido, regla de negocio), 422 validación de campos, 500 error interno (sin trazas al cliente).
 - Listados siempre paginados: `?page` (desde 1) y `?limit` (por defecto 10, máximo 100), búsqueda `?q` y filtros explícitos de la spec.
 - La eliminación es **lógica** (cambio de `estado`) cuando la entidad tiene historia o relaciones; la física solo en tablas intermedias o cuando la spec lo diga.
@@ -71,7 +73,7 @@ Esta constitución fija los principios no negociables con los que se especifica,
 | Frontend | HTML5, CSS3, JavaScript vanilla (ES2020, módulos ES), servido como estático por Express en producción |
 | Autenticación | JWT + bcrypt, permisos por rol |
 | Pruebas | Postman/Insomnia (+ Newman) y/o Jest + Supertest |
-| Control de versiones | Git + GitHub, una rama por spec (`NNN-modulo`), Pull Request revisado por otro integrante |
+| Control de versiones | Git + GitHub con Gitflow: `main` (estable) ← `develop` (integración) ← `feature/NNN-modulo` (una por spec, creada desde `develop`); Pull Request a `develop` revisado por otro integrante |
 | Configuración | Variables de entorno (`PORT`, `DB_*`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `CORS_ORIGIN`, `SMTP_*`) |
 
 Estructura sugerida del repositorio:
@@ -130,4 +132,4 @@ Reglas transversales del dominio:
 - Las enmiendas se hacen por Pull Request que actualice este archivo, el *Sync Impact Report* y la versión: MAYOR si se elimina o redefine un principio, MENOR si se agrega uno, PARCHE para aclaraciones.
 - `/speckit.analyze` y la revisión de código verifican el cumplimiento en cada spec.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-21 | **Last Amended**: 2026-11-21
+**Version**: 1.0.1 | **Ratified**: 2026-11-21 | **Last Amended**: 2026-11-27
