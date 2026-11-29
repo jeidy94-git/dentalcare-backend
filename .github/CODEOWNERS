@@ -1,0 +1,106 @@
+# CODEOWNERS · DentalCare
+#
+# Propietaria obligatoria de lo ya implementado y probado (specs 001, 002, 003, 007, 008 y 010).
+# No hay regla comodín (*): los archivos NUEVOS de las specs 004, 005, 006, 009, 011 y 012
+# (sus controllers, models, services, routes y specs/) no quedan bloqueados.
+#
+# Las rutas se verificaron contra el árbol real del repositorio (2026-11-28). La base de datos
+# (schema.sql, seed.sql, CAMBIOS.md), .env.example y la colección Postman viven en la RAÍZ del
+# repositorio, no dentro de BACKEND/.
+#
+# Para que la revisión sea obligatoria, active en GitHub la protección de rama de develop y main con
+# «Require review from Code Owners».
+
+# ------------------------------------------------------------------ Núcleo, base de datos y pruebas
+/.github/                       @jeidy94-git
+/README.md                      @jeidy94-git
+/.env.example                   @jeidy94-git
+/schema.sql                     @jeidy94-git
+/seed.sql                       @jeidy94-git
+/CAMBIOS.md                     @jeidy94-git
+/postman/                       @jeidy94-git
+/BACKEND/index.js               @jeidy94-git
+/BACKEND/package.json           @jeidy94-git
+/BACKEND/package-lock.json      @jeidy94-git
+/BACKEND/src/config/            @jeidy94-git
+/BACKEND/src/middlewares/       @jeidy94-git
+/BACKEND/src/utils/             @jeidy94-git
+/BACKEND/src/integraciones/     @jeidy94-git
+/BACKEND/src/routes/index.js    @jeidy94-git
+/BACKEND/scripts/               @jeidy94-git
+/BACKEND/tests/                 @jeidy94-git
+
+# ------------------------------------------------------------------ Specs documentadas
+/specs/001-*                    @jeidy94-git
+/specs/002-*                    @jeidy94-git
+/specs/003-*                    @jeidy94-git
+/specs/007-*                    @jeidy94-git
+/specs/008-*                    @jeidy94-git
+/specs/010-*                    @jeidy94-git
+
+# ------------------------------------------------------------------ 001 · Roles y permisos
+/BACKEND/src/controllers/rol.controller.js            @jeidy94-git
+/BACKEND/src/controllers/permiso.controller.js        @jeidy94-git
+/BACKEND/src/models/rol.model.js                      @jeidy94-git
+/BACKEND/src/models/permiso.model.js                  @jeidy94-git
+/BACKEND/src/services/rol.service.js                  @jeidy94-git
+/BACKEND/src/services/permiso.service.js              @jeidy94-git
+/BACKEND/src/routes/rol.routes.js                     @jeidy94-git
+/BACKEND/src/routes/permiso.routes.js                 @jeidy94-git
+
+# ------------------------------------------------------------------ 002 · Usuarios, pendientes y reportes
+/BACKEND/src/controllers/usuario.controller.js        @jeidy94-git
+/BACKEND/src/controllers/reporte.controller.js        @jeidy94-git
+/BACKEND/src/models/usuario.model.js                  @jeidy94-git
+/BACKEND/src/services/usuario.service.js              @jeidy94-git
+/BACKEND/src/services/pendientes.service.js           @jeidy94-git
+/BACKEND/src/services/reporte.service.js              @jeidy94-git
+/BACKEND/src/routes/usuario.routes.js                 @jeidy94-git
+/BACKEND/src/routes/reporte.routes.js                 @jeidy94-git
+
+# ------------------------------------------------------------------ 003 · Acceso, auditoría y correo
+/BACKEND/src/controllers/auth.controller.js           @jeidy94-git
+/BACKEND/src/models/auditoria.model.js                @jeidy94-git
+/BACKEND/src/models/token-recuperacion.model.js       @jeidy94-git
+/BACKEND/src/models/paciente.model.js                 @jeidy94-git
+/BACKEND/src/services/auth.service.js                 @jeidy94-git
+/BACKEND/src/services/auditoria.service.js            @jeidy94-git
+/BACKEND/src/services/correo.service.js               @jeidy94-git
+/BACKEND/src/routes/auth.routes.js                    @jeidy94-git
+
+# ------------------------------------------------------------------ 007 · Tratamientos
+/BACKEND/src/controllers/tratamiento.controller.js    @jeidy94-git
+/BACKEND/src/models/tratamiento.model.js              @jeidy94-git
+/BACKEND/src/services/tratamiento.service.js          @jeidy94-git
+/BACKEND/src/routes/tratamiento.routes.js             @jeidy94-git
+
+# ------------------------------------------------------------------ 008 · Citas, disponibilidad, festivos y recordatorios
+/BACKEND/src/controllers/cita.controller.js           @jeidy94-git
+/BACKEND/src/controllers/portal-citas.controller.js   @jeidy94-git
+/BACKEND/src/models/cita.model.js                     @jeidy94-git
+/BACKEND/src/models/integracion.model.js              @jeidy94-git
+/BACKEND/src/services/cita.service.js                 @jeidy94-git
+/BACKEND/src/services/disponibilidad.service.js       @jeidy94-git
+/BACKEND/src/services/festivos.service.js             @jeidy94-git
+/BACKEND/src/services/recordatorio.service.js         @jeidy94-git
+/BACKEND/src/routes/cita.routes.js                    @jeidy94-git
+/BACKEND/src/routes/disponibilidad.routes.js          @jeidy94-git
+/BACKEND/src/routes/especialista-citas.routes.js      @jeidy94-git
+/BACKEND/src/routes/paciente-citas.routes.js          @jeidy94-git
+
+# ------------------------------------------------------------------ 010 · Cobros, planes de pago, cartera, comprobantes, pagos y cuotas
+/BACKEND/src/controllers/cobro.controller.js          @jeidy94-git
+/BACKEND/src/controllers/plan-pago.controller.js      @jeidy94-git
+/BACKEND/src/controllers/cartera.controller.js        @jeidy94-git
+/BACKEND/src/controllers/portal-cobros.controller.js  @jeidy94-git
+/BACKEND/src/models/cobro.model.js                    @jeidy94-git
+/BACKEND/src/models/plan-pago.model.js                @jeidy94-git
+/BACKEND/src/services/cobro.service.js                @jeidy94-git
+/BACKEND/src/services/plan-pago.service.js            @jeidy94-git
+/BACKEND/src/services/cartera.service.js              @jeidy94-git
+/BACKEND/src/services/comprobante.service.js          @jeidy94-git
+/BACKEND/src/routes/cobro.routes.js                   @jeidy94-git
+/BACKEND/src/routes/plan-pago.routes.js               @jeidy94-git
+/BACKEND/src/routes/cuota.routes.js                   @jeidy94-git
+/BACKEND/src/routes/pago.routes.js                    @jeidy94-git
+/BACKEND/src/routes/paciente-cobros.routes.js         @jeidy94-git
