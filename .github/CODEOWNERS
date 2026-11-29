@@ -13,6 +13,7 @@
 
 # ------------------------------------------------------------------ Núcleo, base de datos y pruebas
 /.github/                       @jeidy94-git
+/docs/branding/                 @jeidy94-git
 /README.md                      @jeidy94-git
 /.env.example                   @jeidy94-git
 /schema.sql                     @jeidy94-git

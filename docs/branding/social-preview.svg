@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="titulo desc">
+  <title id="titulo">DentalCare · Centro Odontológico</title>
+  <desc id="desc">API REST del sistema de gestión del consultorio odontológico: citas, tratamientos, cobros y planes de pago.</desc>
+  <defs>
+    <filter id="sombra" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#115E59" flood-opacity="0.18"/>
+    </filter>
+    <linearGradient id="brillo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0F766E"/>
+      <stop offset="1" stop-color="#115E59"/>
+    </linearGradient>
+    <clipPath id="tarjeta"><rect x="80" y="80" width="1120" height="480" rx="32"/></clipPath>
+    <path id="diente" d="M50 18 C40 10 22 10 16 24 C10 38 16 52 22 62 C26 70 26 82 30 90 C33 96 40 95 42 88 C44 80 45 70 50 70 C55 70 56 80 58 88 C60 95 67 96 70 90 C74 82 74 70 78 62 C84 52 90 38 84 24 C78 10 60 10 50 18 Z"/>
+  </defs>
+
+  <!-- Fondo -->
+  <rect width="1280" height="640" fill="#F6FAF9"/>
+  <circle cx="1210" cy="60" r="210" fill="#E6F4F1"/>
+  <circle cx="70" cy="610" r="150" fill="#E6F4F1"/>
+
+  <!-- Tarjeta flotante -->
+  <g filter="url(#sombra)">
+    <rect x="80" y="80" width="1120" height="480" rx="32" fill="#FFFFFF"/>
+  </g>
+  <rect x="80" y="80" width="1120" height="12" fill="#0F766E" clip-path="url(#tarjeta)"/>
+
+  <!-- Ícono -->
+  <circle cx="240" cy="250" r="100" fill="#E6F4F1"/>
+  <g transform="translate(174 184) scale(1.32)">
+    <use href="#diente" fill="url(#brillo)"/>
+    <path d="M30 32 C31 26 36 22 42 22" fill="none" stroke="#E6F4F1" stroke-opacity="0.85" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <g font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">
+    <!-- Título -->
+    <text x="380" y="232" font-size="84" font-weight="700" fill="#1E293B" letter-spacing="-1.5">Dental<tspan fill="#0F766E">Care</tspan></text>
+    <text x="384" y="284" font-size="30" fill="#64748B">Sistema de gestión del consultorio odontológico</text>
+
+    <!-- Separador -->
+    <line x1="160" y1="384" x2="1120" y2="384" stroke="#E6F4F1" stroke-width="2"/>
+
+    <!-- Módulos -->
+    <g font-size="20" font-weight="600">
+      <rect x="160" y="414" width="110" height="44" rx="22" fill="#E6F4F1"/>
+      <text x="215" y="443" text-anchor="middle" fill="#115E59">Citas</text>
+      <rect x="284" y="414" width="168" height="44" rx="22" fill="#E6F4F1"/>
+      <text x="368" y="443" text-anchor="middle" fill="#115E59">Tratamientos</text>
+      <rect x="466" y="414" width="122" height="44" rx="22" fill="#E6F4F1"/>
+      <text x="527" y="443" text-anchor="middle" fill="#115E59">Cobros</text>
+      <rect x="602" y="414" width="196" height="44" rx="22" fill="#E6F4F1"/>
+      <text x="700" y="443" text-anchor="middle" fill="#115E59">Planes de pago</text>
+      <rect x="812" y="414" width="214" height="44" rx="22" fill="#E6F4F1"/>
+      <text x="919" y="443" text-anchor="middle" fill="#115E59">Roles y permisos</text>
+    </g>
+
+    <!-- Pie -->
+    <text x="160" y="512" font-size="22" font-weight="600" fill="#0F766E">Node.js 20 · Express 5 · MySQL 8 · API REST /api/v1</text>
+    <text x="1120" y="512" font-size="20" fill="#64748B" text-anchor="end">Spec-Driven Development</text>
+  </g>
+</svg>

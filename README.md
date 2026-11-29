@@ -1,3 +1,14 @@
+<p align="center">
+  <img src="docs/branding/banner-readme.svg" alt="DentalCare · Sistema de gestión del consultorio odontológico" width="100%">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Node.js_%2F_Express-20_%7C_5-0F766E?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js 20 / Express 5">
+  <img src="https://img.shields.io/badge/MySQL-8.0-115E59?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL 8.0">
+  <img src="https://img.shields.io/badge/Jest-519%2F519_%2897.9%25%29-1E293B?style=for-the-badge&logo=jest&logoColor=white" alt="Jest 519/519 (97,9 % de cobertura de líneas)">
+  <img src="https://img.shields.io/badge/Postman_%2F_Newman-248_requests-0F766E?style=for-the-badge&logo=postman&logoColor=white" alt="Postman / Newman: 248 peticiones">
+</p>
+
 # DentalCare · Centro Odontológico
 
 Sistema de gestión del consultorio odontológico. Monolito **Node.js 20 + Express + MySQL 8** que expone una API REST bajo `/api/v1`. El frontend está hecho en HTML, CSS (Atomic Design) y JavaScript vanilla.
