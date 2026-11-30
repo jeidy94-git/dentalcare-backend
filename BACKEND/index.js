@@ -35,10 +35,27 @@ async function iniciar() {
         console.log('Recordatorios de citas activos (cada hora).');
     }
 
+    // Spec 010 · HU-88 / FR-024: cuotas vencidas y planes en mora cada hora si CARTERA_ACTIVA=true
+    // (la pasada es idempotente; o use npm run cartera una vez al día).
+    let temporizadorCartera = null;
+    if (String(process.env.CARTERA_ACTIVA).toLowerCase() === 'true') {
+        const cartera = require('./src/services/cartera.service');
+        const pasada = () =>
+            cartera
+                .actualizarMora()
+                .then((r) => (r.cuotasVencidas || r.planesEnMora) && console.log(`[cartera] ${r.cuotasVencidas} cuotas vencidas, ${r.planesEnMora} planes en mora`))
+                .catch((error) => console.error('[cartera]', error.message));
+        pasada();
+        temporizadorCartera = setInterval(pasada, 60 * 60 * 1000);
+        temporizadorCartera.unref();
+        console.log('Cartera activa: mora de cuotas (cada hora).');
+    }
+
     // Apagado ordenado: deja de recibir peticiones y cierra el pool de MySQL.
     const apagar = (senal) => {
         console.log(`\n${senal} recibido. Cerrando servidor...`);
         if (temporizador) clearInterval(temporizador);
+        if (temporizadorCartera) clearInterval(temporizadorCartera);
         servidor.close(async () => {
             await db.cerrarConexion();
             process.exit(0);

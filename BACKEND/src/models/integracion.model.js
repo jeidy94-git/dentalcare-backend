@@ -62,19 +62,37 @@ async function novedadVigente(idEspecialista, fecha, ejecutor = db) {
 
 // ------------------------------------------------------------------ 006 · PACIENTE
 
-async function pacientePorId(idPaciente, ejecutor = db) {
-    const filas = await ejecutor.ejecutarConsulta(
-        `SELECT p.id_paciente, p.id_usuario, p.estado, u.nombre, u.apellido, u.numero_documento, u.correo
-           FROM PACIENTE p JOIN USUARIO u ON u.id_usuario = p.id_usuario
-          WHERE p.id_paciente = ?`,
-        [idPaciente]
-    );
-    if (!filas.length) return null;
-    const f = filas[0];
+// tipoDocumento y celular: ampliación aditiva de la spec 010 (PDF y HU-88; contrato 010 §2).
+const COLUMNAS_PACIENTE = `p.id_paciente, p.id_usuario, p.estado, u.nombre, u.apellido, u.tipo_documento,
+    u.numero_documento, u.correo, u.celular`;
+
+function aPaciente(f) {
     return {
         idPaciente: f.id_paciente, idUsuario: f.id_usuario, nombre: f.nombre, apellido: f.apellido,
-        numeroDocumento: f.numero_documento, correo: f.correo, estado: f.estado,
+        tipoDocumento: f.tipo_documento, numeroDocumento: f.numero_documento, correo: f.correo,
+        celular: f.celular, estado: f.estado,
     };
+}
+
+async function pacientePorId(idPaciente, ejecutor = db) {
+    const filas = await ejecutor.ejecutarConsulta(
+        `SELECT ${COLUMNAS_PACIENTE} FROM PACIENTE p JOIN USUARIO u ON u.id_usuario = p.id_usuario WHERE p.id_paciente = ?`,
+        [idPaciente]
+    );
+    return filas.length ? aPaciente(filas[0]) : null;
+}
+
+/** Varios pacientes en UNA consulta: Map<idPaciente, paciente> (spec 010 · SC-003). */
+async function pacientesPorIds(ids, ejecutor = db) {
+    const mapa = new Map();
+    const unicos = [...new Set(ids)];
+    if (!unicos.length) return mapa;
+    const filas = await ejecutor.ejecutarConsulta(
+        `SELECT ${COLUMNAS_PACIENTE} FROM PACIENTE p JOIN USUARIO u ON u.id_usuario = p.id_usuario WHERE p.id_paciente IN (?)`,
+        [unicos]
+    );
+    for (const f of filas) mapa.set(f.id_paciente, aPaciente(f));
+    return mapa;
 }
 
 async function pacienteIdPorUsuario(idUsuario, ejecutor = db) {
@@ -89,5 +107,6 @@ module.exports = {
     franjasHorario,
     novedadVigente,
     pacientePorId,
+    pacientesPorIds,
     pacienteIdPorUsuario,
 };

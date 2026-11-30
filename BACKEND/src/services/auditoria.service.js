@@ -21,6 +21,12 @@ const ACCIONES = Object.freeze({
     REGISTRO_PACIENTE: 'REGISTRO_PACIENTE',
     SOLICITUD_RECUPERACION: 'SOLICITUD_RECUPERACION',
     CAMBIO_CONTRASENA: 'CAMBIO_CONTRASENA',
+    // Spec 010 (RNF-SEG-07): cobros, planes, abonos, anulaciones y recordatorios de cuota.
+    CREAR_COBRO: 'CREAR_COBRO',
+    CREAR_PLAN_PAGO: 'CREAR_PLAN_PAGO',
+    REGISTRAR_ABONO: 'REGISTRAR_ABONO',
+    ANULAR_COBRO: 'ANULAR_COBRO',
+    RECORDAR_CUOTA: 'RECORDAR_CUOTA',
 });
 
 const recortar = (valor, max) => (valor === undefined || valor === null ? null : String(valor).slice(0, max));

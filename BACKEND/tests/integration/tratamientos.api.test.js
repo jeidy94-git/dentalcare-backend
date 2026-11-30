@@ -86,7 +86,8 @@ describe('US5 · GET /tratamientos (HU-54)', () => {
     });
 
     test('HU-54 esc.2: sin tratamientos registrados -> 200 con data vacía y total 0', async () => {
-        // Desde la spec 008 las citas referencian tratamientos: se vacían primero.
+        // Desde las specs 008 y 010 las citas y los cobros referencian tratamientos: se vacían primero.
+        await db.ejecutarConsulta('DELETE FROM COBRO');
         await db.ejecutarConsulta('DELETE FROM CITA_TRATAMIENTO');
         await db.ejecutarConsulta('DELETE FROM CITA');
         await db.ejecutarConsulta('DELETE FROM TRATAMIENTO');

@@ -2,11 +2,33 @@
 
 **Feature Branch**: `010-cobros-pagos`  
 **Created**: 2026-11-21  
-**Status**: Draft  
+**Status**: Clarificada (2026-11-28)  
 **Proyecto**: Sistema de Gestión del Consultorio Odontológico (Centro Odontológico (Rionegro)) · **SRS**: `SRS-Centro_Odontologico-v2.0.md` §4.10 · **Historias**: HU-78 – HU-88  
 **Input**: "Registra el cobro de los tratamientos realizados (con o sin cita), las formas de pago, los comprobantes en PDF, los planes de pago por cuotas con sus abonos y el seguimiento de los pagos pendientes. Varias historias de la matriz llegaron incompletas («con los campos…»); se completaron. Actores: Administrador, Recepcionista, Paciente."
 
 > Spec generada a partir del SRS v2.0 y de las historias de usuario del proyecto. Respeta la estructura de `spec-template.md` de spec-kit; los encabezados van en español con su equivalente en inglés. Antes de `/speckit.plan`, ejecute `/speckit.clarify` si hay marcas `[NEEDS CLARIFICATION]`.
+
+## Clarificaciones (Clarifications)
+
+### Sesión 2026-11-28
+
+La spec no tenía marcas `[NEEDS CLARIFICATION]`. La revisión encontró huecos sin bloqueo crítico; se resolvieron con la opción más simple que cumple el texto y la constitución. Los marcados con **(PO)** se confirman con el Product Owner, pero no bloquean la implementación.
+
+- **P: ¿Cómo se genera el PDF sin agregar dependencias (constitución VII)?** → R: Con un generador propio y mínimo (PDF 1.4, fuente Helvetica estándar, codificación WinAnsi para tildes y eñes). `GET /cobros/:id/pdf` responde `application/pdf` en línea (vista previa en el navegador); con `?descargar=true`, como adjunto. «Cancelar» es del frontend.
+- **P: ¿Un cobro de contado admite pago parcial?** → R: No. En contado, la suma de los pagos (uno o varios métodos) DEBE ser igual al total y el cobro queda PAGADO. El pago a plazos solo existe con un plan de pago (FR-003, edge case de dos métodos).
+- **P: ¿Cuándo se registra la cuota inicial?** → R: Al crear el plan (`POST /cobros/:id/plan-pago`), como primer pago (FR-018), con su método. `POST /cobros` con forma de pago PLAN_PAGO no recibe pagos y deja el cobro PENDIENTE (HU-78 esc. 2).
+- **P: ¿Cuál es el rango de la cuota inicial?** → R: De 0 a menos del total. Si fuera igual al total, no quedaría saldo para las cuotas: ese caso es un cobro de contado.
+- **P: ¿Cuál es el máximo de cuotas (TBD-04)?** → R: Se configura con `PLAN_MAX_CUOTAS` y vale 12 por defecto. **(PO)**
+- **P: ¿Cómo se redondean las cuotas y cuándo vencen?** → R: Las cuotas son pesos enteros, redondeados hacia abajo, y la última absorbe la diferencia (FR-019). Las quincenales vencen cada 15 días y las mensuales el mismo día del mes siguiente (o su último día). La primera vence en `fechaPrimeraCuota` (futura) o, si no se envía, un período después de hoy.
+- **P: ¿Qué citas se pueden cobrar?** → R: Solo las REALIZADAS del mismo paciente que no estén en un cobro sin anular (HU-79). La unicidad la garantiza la base de datos con una columna generada única, también ante dos cobros simultáneos.
+- **P: ¿Qué tratamientos lleva el cobro de una cita?** → R: Si no se envían tratamientos, los de la cita, con el precio guardado en la cita (008 · FR-015). Si se envían, esa lista es el detalle completo: los que están en la cita conservan el precio de la cita y los demás deben estar activos y toman el precio del catálogo (RN-12).
+- **P: ¿Cómo se registra la devolución de una anulación (FR-013, RN-22)?** → R: En el mismo `PATCH /cobros/:id/anulacion`, con `devolucion: { metodo, valor, referencia }`. Es obligatoria si el cobro es a plazos y tiene pagos, y su valor debe ser igual a lo abonado (cuota inicial + abonos). En contado es opcional (HU-83 esc. 1 no la exige). **(PO)**
+- **P: ¿Cuál es el comprobante de cada abono (FR-022)?** → R: `GET /pagos/:id/pdf`, con la distribución del abono en las cuotas. La respuesta del abono trae el enlace.
+- **P: ¿Cómo corre el «proceso diario» de mora (FR-024)?** → R: Es una pasada idempotente: `npm run cartera`, o el servidor cada hora con `CARTERA_ACTIVA=true`. Además, `GET /cuotas` la ejecuta antes de listar, para que la lista nunca muestre datos viejos. Un plan con alguna cuota vencida queda EN_MORA y vuelve a VIGENTE cuando se ponen al día.
+- **P: ¿Cómo accede el Paciente a su PDF sin el permiso `cobros.ver` (HU-84 esc. 2)?** → R: El PDF solo exige sesión. El personal necesita `cobros.ver`; el paciente, que el cobro sea suyo (si no, 403). No se agrega `cobros.ver` al rol PACIENTE, porque eso le abriría el listado de todos los cobros y cambiaría el detalle del rol que verifica la spec 001 (HU-04).
+- **P: ¿Qué hace el recordatorio de una cuota si el correo falla?** → R: Responde 503 `CORREO_NO_ENVIADO` para que la recepción llame. Si el correo sale, queda en la bitácora.
+- **P: Formato del número consecutivo** → R: Es `CB-000001`. Sale de un contador en la base de datos dentro de la misma transacción, así que no deja huecos si la transacción se revierte.
+- **P: Valores de los enumerados** → R: Se guardan en MAYÚSCULAS, como en el resto del proyecto (`CONTADO`, `PLAN_PAGO`, `EFECTIVO`, `EN_MORA`…), y la API los acepta sin distinguir mayúsculas.
 
 ## Escenarios de usuario y pruebas (User Scenarios & Testing) *(obligatorio)*
 

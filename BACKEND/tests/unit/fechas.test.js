@@ -31,3 +31,19 @@ describe('utilidades de fecha (R-04)', () => {
         expect(f.seCruzan('09:00', '12:00', '10:00', '10:30')).toBe(true);
     });
 });
+
+describe('sumarMeses y diasEntre (spec 010 · R-06)', () => {
+    test('FR-017: mensual conserva el día y recorta al último del mes sin arrastrar', () => {
+        expect(f.sumarMeses('2027-01-31', 1)).toBe('2027-02-28');
+        expect(f.sumarMeses('2027-01-31', 2)).toBe('2027-03-31');
+        expect(f.sumarMeses('2028-01-31', 1)).toBe('2028-02-29');
+        expect(f.sumarMeses('2026-11-15', 2)).toBe('2027-01-15');
+        expect(f.sumarMeses('2026-12-10', 0)).toBe('2026-12-10');
+    });
+
+    test('diasEntre cuenta días de calendario (días de mora)', () => {
+        expect(f.diasEntre('2026-11-10', '2026-11-28')).toBe(18);
+        expect(f.diasEntre('2026-12-31', '2027-01-01')).toBe(1);
+        expect(f.diasEntre('2026-11-28', '2026-11-28')).toBe(0);
+    });
+});

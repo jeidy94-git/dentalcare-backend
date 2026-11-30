@@ -35,10 +35,13 @@ configurar('especialistas', { obtener, idPorUsuario, listarActivos });
 | | `idPorUsuario(idUsuario)` | `idEspecialista` o `null` | 004 |
 | | `listarActivos()` | `[{ idEspecialista, nombre, apellido }]` | 004 |
 | `agenda` | `franjasDelDia(idEspecialista, 'YYYY-MM-DD')` | `[{ horaInicio: 'HH:MM', horaFin: 'HH:MM' }]` ordenadas | 005 |
-| `pacientes` | `obtener(idPaciente)` | `{ idPaciente, idUsuario, nombre, apellido, numeroDocumento, correo, estado }` o `null` | 006 |
+| `pacientes` | `obtener(idPaciente)` | `{ idPaciente, idUsuario, nombre, apellido, tipoDocumento, numeroDocumento, correo, celular, estado }` o `null` | 006 |
 | | `idPorUsuario(idUsuario)` | `idPaciente` o `null` | 006 |
+| | `obtenerVarios(ids[])` | `Map<idPaciente, paciente>` en una consulta | 006 |
 | `alertas` | `dePaciente(idPaciente)` | `[{ tipo, descripcion }]` (alergias y alertas médicas, RNF-SAF-01) | 006 o 009 |
-| `cobros` | `estadoCobro(idCita)` | `{ cobrada: boolean }` | 010 |
+| `cobros` | `estadoCobro(idCita)` | `{ cobrada: false }` o `{ cobrada: true, idCobro, numero }` | 010 (ya implementado: lo configura `cobro.service` al cargarse) |
+
+**Ampliación de la spec 010 (aditiva)**: `tipoDocumento`, `celular` y `obtenerVarios` los agregó la 010 para el comprobante en PDF y la lista de pagos pendientes. `configurar('pacientes', …)` exige los tres métodos. Detalle en [specs/010-cobros-pagos/contracts/integracion-006-009-012.md](../../010-cobros-pagos/contracts/integracion-006-009-012.md) §2.
 
 **Supuesto de la 008 sobre NOVEDAD (por confirmar con la 005)**: Si existe una novedad **VIGENTE** del especialista para esa fecha, ese día atiende **solo** de `hora_entrada` a `hora_salida` (reemplaza su horario semanal). Si no, atiende en sus franjas ACTIVAS de `HORARIO` para ese `dia_semana`. Si la 005 lo define distinto, solo cambia su implementación de `agenda.franjasDelDia`.
 

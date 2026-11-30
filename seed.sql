@@ -192,3 +192,52 @@ INSERT INTO `CITA` (`id_cita`, `id_paciente`, `id_especialista`, `fecha`, `hora_
 
 INSERT INTO `CITA_TRATAMIENTO` (`id_cita`, `id_tratamiento`, `precio`) VALUES
 (1, 2, 120000.00), (2, 3, 90000.00), (3, 4, 350000.00), (4, 1, 50000.00), (5, 1, 50000.00), (6, 2, 120000.00);
+
+-- ============================================================================
+-- Spec 010 · Cobros y planes de pago
+-- ============================================================================
+
+-- 5 cobros (data-model.md). Ninguno usa los tratamientos 2 ni 6 (pruebas de la spec 007) y solo se
+-- cobra la cita 5 (REALIZADA); la cita 6 (cancelada) queda libre para la prueba de eliminación de la 008.
+INSERT INTO `COBRO` (`id_cobro`, `numero`, `id_paciente`, `id_cita`, `estado`, `fecha`, `subtotal`, `descuento`, `total`, `forma_pago`, `motivo_anulacion`, `anulado_por`, `anulado_en`, `id_registrado_por`) VALUES
+(1, 'CB-000001', 1, 5,    'PAGADO',    '2026-11-20 10:00:00.000',   50000.00,     0.00,   50000.00, 'CONTADO',   NULL, NULL, NULL, 2),
+(2, 'CB-000002', 2, NULL, 'PAGADO',    '2026-11-05 16:30:00.000',  180000.00, 10000.00,  170000.00, 'CONTADO',   NULL, NULL, NULL, 2),
+(3, 'CB-000003', 1, NULL, 'PENDIENTE', '2026-10-15 11:00:00.000', 2430000.00, 30000.00, 2400000.00, 'PLAN_PAGO', NULL, NULL, NULL, 2),
+(4, 'CB-000004', 2, NULL, 'PENDIENTE', '2026-10-26 09:15:00.000',  350000.00,     0.00,  350000.00, 'PLAN_PAGO', NULL, NULL, NULL, 2),
+(5, 'CB-000005', 1, NULL, 'ANULADO',   '2026-11-20 10:05:00.000',   50000.00,     0.00,   50000.00, 'CONTADO',   'Cobro duplicado de la valoración', 1, '2026-11-20 11:00:00.000', 2);
+
+INSERT INTO `COBRO_DETALLE` (`id_cobro`, `id_tratamiento`, `cantidad`, `precio_unitario`, `subtotal`) VALUES
+(1, 1, 1,   50000.00,   50000.00),
+(2, 3, 2,   90000.00,  180000.00),
+(3, 5, 1, 1500000.00, 1500000.00), (3, 4, 2, 350000.00, 700000.00), (3, 3, 2, 90000.00, 180000.00), (3, 1, 1, 50000.00, 50000.00),
+(4, 4, 1,  350000.00,  350000.00),
+(5, 1, 1,   50000.00,   50000.00);
+
+-- CB-000003: el ejemplo de HU-86 (2.400.000, inicial 400.000, 4 cuotas mensuales de 500.000; la 1 ya pagada).
+-- CB-000004: plan quincenal con dos cuotas vencidas -> EN_MORA (HU-88).
+INSERT INTO `PLAN_PAGO` (`id_plan_pago`, `id_cobro`, `cuota_inicial`, `numero_cuotas`, `periodicidad`, `fecha_primera_cuota`, `saldo`, `estado`) VALUES
+(1, 3, 400000.00, 4, 'MENSUAL',   '2026-11-15', 1500000.00, 'VIGENTE'),
+(2, 4,  50000.00, 3, 'QUINCENAL', '2026-11-10',  300000.00, 'EN_MORA');
+
+INSERT INTO `CUOTA` (`id_cuota`, `id_plan_pago`, `numero`, `fecha_vencimiento`, `valor`, `valor_pagado`, `estado`) VALUES
+(1, 1, 1, '2026-11-15', 500000.00, 500000.00, 'PAGADA'),
+(2, 1, 2, '2026-12-15', 500000.00,      0.00, 'PENDIENTE'),
+(3, 1, 3, '2027-01-15', 500000.00,      0.00, 'PENDIENTE'),
+(4, 1, 4, '2027-02-15', 500000.00,      0.00, 'PENDIENTE'),
+(5, 2, 1, '2026-11-10', 100000.00,      0.00, 'VENCIDA'),
+(6, 2, 2, '2026-11-25', 100000.00,      0.00, 'VENCIDA'),
+(7, 2, 3, '2026-12-10', 100000.00,      0.00, 'PENDIENTE');
+
+-- CB-000002 se pagó con dos métodos (caso límite de la spec).
+INSERT INTO `PAGO` (`id_pago`, `id_cobro`, `concepto`, `metodo`, `valor`, `referencia`, `fecha`, `id_registrado_por`) VALUES
+(1, 1, 'CONTADO',       'EFECTIVO',       50000.00, NULL,           '2026-11-20 10:00:00.000', 2),
+(2, 2, 'CONTADO',       'EFECTIVO',       70000.00, NULL,           '2026-11-05 16:30:00.000', 2),
+(3, 2, 'CONTADO',       'TARJETA',       100000.00, 'VOUCHER-4471', '2026-11-05 16:30:00.000', 2),
+(4, 3, 'CUOTA_INICIAL', 'EFECTIVO',      400000.00, NULL,           '2026-10-15 11:00:00.000', 2),
+(5, 3, 'ABONO',         'TRANSFERENCIA', 500000.00, 'TRF-88120',    '2026-11-14 15:20:00.000', 2),
+(6, 4, 'CUOTA_INICIAL', 'EFECTIVO',       50000.00, NULL,           '2026-10-26 09:15:00.000', 2),
+(7, 5, 'CONTADO',       'EFECTIVO',       50000.00, NULL,           '2026-11-20 10:05:00.000', 2);
+
+INSERT INTO `PAGO_CUOTA` (`id_pago`, `id_cuota`, `valor`) VALUES (5, 1, 500000.00);
+
+INSERT INTO `CONSECUTIVO` (`nombre`, `valor`) VALUES ('COBRO', 5);
