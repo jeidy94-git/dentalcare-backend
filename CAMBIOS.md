@@ -36,6 +36,17 @@ Entregable C9. Cada cambio en `schema.sql` o `seed.sql` se documenta aquí **en 
 | 2026-11-28 | `feature/010-cobros` | COBRO… (semilla) | 5 cobros (2 de contado, uno con dos métodos; 2 a plazos, uno EN_MORA; 1 anulado), 2 planes, 7 cuotas, 7 pagos; solo se cobra la cita 5 y no se usan los tratamientos 2 ni 6 (pruebas de las specs 007 y 008). | Constitución VI |
 | 2026-11-30 | `feature/011-insumos` | INSUMO | **Nueva**: `nombre` VARCHAR(60) UNIQUE, `unidad` VARCHAR(20), `existencia` DECIMAL(10,2) con **CHECK ≥ 0**, `stock_minimo` (por defecto 5), `estado` (ACTIVO/INACTIVO) y timestamps. La existencia solo cambia con movimientos. `seed.sql` no cambia. | HU-89, FR-001, FR-002, RN-23 |
 | 2026-11-30 | `feature/011-insumos` | MOVIMIENTO_INSUMO | **Nueva**: `tipo` (ENTRADA/CONSUMO/AJUSTE), `cantidad` > 0, **`variacion`** con signo (CHECK por tipo) y **`existencia_resultante`** ≥ 0 (SC-001: existencia = Σ variación), `id_cita` opcional (FK sin ON DELETE: solo citas REALIZADAS, que la 008 no elimina), `observacion` (obligatoria en los ajustes) e `id_usuario` (ON DELETE SET NULL). Se agregan dos `DROP TABLE IF EXISTS` al inicio de `schema.sql`. | HU-90, FR-003, FR-004, RN-23, research R-03/R-04 |
+| 2026-11-29 | `feature/006-pacientes` | PACIENTE_FICHA | **Nueva**, satélite 1:1 de PACIENTE (PK = FK, ON DELETE CASCADE): `fecha_nacimiento`, `sexo` (F/M/OTRO, opcional), `eps`, `contacto_emergencia`, `telefono_emergencia` (CHECK 7–13 dígitos). Sin fila = ficha incompleta (pacientes registrados en línea por la 003). **PACIENTE y USUARIO no se alteran** (regla de inmutabilidad). | HU-42, FR-001, research R-02, R-07 |
+| 2026-11-29 | `feature/006-pacientes` | PACIENTE_ACUDIENTE | **Nueva**, satélite 1:1 de PACIENTE (ON DELETE CASCADE): `nombre`, `tipo_documento` (CC/CE/PAS), `numero_documento`, `parentesco`, `celular` (opcional). Obligatoria para menores de 18 años. | HU-42 esc. 3, FR-002, research R-06 |
+| 2026-11-29 | `feature/006-pacientes` | — (limpieza) | Dos `DROP TABLE IF EXISTS` nuevos al inicio de `schema.sql` (PACIENTE_ACUDIENTE y PACIENTE_FICHA) para que el script siga siendo idempotente. `seed.sql` **no cambia**: las pruebas y Postman crean sus propios pacientes. | research R-08 de la 001 |
+| 2026-11-29 | `feature/004-especialistas` | ESPECIALISTA | **Se amplía** la tabla mínima de la 008 conservando sus columnas: `tipo` VARCHAR(20) DEFAULT 'ODONTOLOGO' (CHECK ODONTOLOGO/ESPECIALISTA/HIGIENISTA/AUXILIAR), `especialidad` VARCHAR(60), `registro_profesional` VARCHAR(20), `fecha_nacimiento` y `fecha_contrato` DATE, `color_agenda` CHAR(7) (CHECK `#RRGGBB`); índice (`estado`, `tipo`). Las nuevas son opcionales en la BD (las pruebas de la 008 insertan filas mínimas) y obligatorias en la API. Los datos personales siguen en USUARIO. | RN-07, FR-001, research R-01/R-07 |
+| 2026-11-29 | `feature/004-especialistas` | ESPECIALISTA (semilla) | Datos profesionales de Roberto (ODONTOLOGO, Endodoncia, RP-05-123456). No se agregan especialistas con usuarios nuevos: las pruebas de la 002 cuentan 6 usuarios y eliminan a Sofía. | research R-06 |
+| 2026-11-29 | `feature/005-horarios-novedades` | ASISTENCIA | **Nueva**: llegada y salida del personal con la hora del servidor; UNIQUE (`id_especialista`, `fecha`); `minutos_retraso` SMALLINT (se guarda si son ≥ 15, FR-015); `observacion` VARCHAR(200); `id_registrado_por` FK → USUARIO ON DELETE SET NULL; FK a ESPECIALISTA sin ON DELETE (con asistencias no se elimina, HU-30). | HU-41, FR-015, FR-016, research R-04 |
+| 2026-11-29 | `feature/005-horarios-novedades` | HORARIO, NOVEDAD | Sin cambios de columnas (las creó la 008 con los nombres de esta spec). Cambia la **regla de agenda**: una NOVEDAD **PENDIENTE o VIGENTE** reemplaza el horario de su fecha (HU-34 esc. 1; la 008 suponía solo VIGENTE). La no-superposición de franjas (RN-08) y la novedad única por día las garantiza el servicio con `FOR UPDATE`. | RN-08, RN-09, FR-007, research R-02/R-03 |
+| 2026-11-29 | `feature/005-horarios-novedades` | ROL_PERMISO, NOVEDAD, ASISTENCIA (semilla) | RECEPCIONISTA recibe `horarios.editar` y `horarios.cambiar_estado` (HU-33). 4 novedades pasadas TERMINADA/CANCELADA (no cambian la agenda) y 5 asistencias de Roberto (20–26 de noviembre de 2026, una con retraso). | HU-33, Constitución VI |
+| 2026-11-29 | `feature/009-historia-clinica` | HISTORIA_CLINICA, ANAMNESIS_REGISTRO, EVOLUCION, ODONTOGRAMA_REGISTRO, ARCHIVO_CLINICO, PLAN_TRATAMIENTO, PLAN_TRATAMIENTO_DETALLE, CONSENTIMIENTO | **Nuevas** (reemplazan HISTORIA_CLINICA, CONSULTA, ODONTOGRAMA y DIENTE de la v2, con los nombres de la spec). Historia única por paciente (UNIQUE); ANAMNESIS_REGISTRO guarda cada versión con su autor (FR-003); EVOLUCION inmutable con `es_aclaracion_de`, `codigo_cie10` opcional y `id_cita` ON DELETE SET NULL; odontograma con `vigente` e historial por pieza (CHECK FDI, superficie y hallazgo); archivos con `ruta_privada` (fuera de la carpeta pública), CHECK de tipo, MIME y ≤ 10 MB; planes con total y avance; consentimientos con documento opcional. Sin CASCADE hacia PACIENTE, ESPECIALISTA ni TRATAMIENTO. | RN-17..RN-19, FR-001..FR-018, research R-04..R-09 |
+| 2026-11-29 | `feature/009-historia-clinica` | TRATAMIENTO | Nueva columna **aditiva** `requiere_consentimiento` TINYINT(1) DEFAULT 0 (CHECK 0/1). La API de la 007 no cambia. | HU-77, RN-19, research R-09 |
+| 2026-11-29 | `feature/009-historia-clinica` | HISTORIA_CLINICA… (semilla) | Historias de Andrés (sin alergias: la 008 espera alertas vacías en sus citas) y Carolina (penicilina y látex); evolución de la cita 5 con una aclaración; 6 registros de odontograma; tratamientos 4 y 5 requieren consentimiento. Sin planes ni consentimientos semilla (la prueba de la 007 borra TRATAMIENTO con SQL). | research R-10 |
 
 ## Formato de cada entrada
 
@@ -43,3 +54,23 @@ Entregable C9. Cada cambio en `schema.sql` o `seed.sql` se documenta aquí **en 
 - **Rama / Spec:** p. ej. `feature/001-roles-permisos`.
 - **Cambio:** qué se creó, modificó o eliminó y por qué.
 - **Trazabilidad:** IDs `HU-`, `RF-`, `RN-` o `FR-` que lo justifican.
+
+## Spec 006 · Desviaciones heredadas de USUARIO y ajuste sugerido para la spec 002
+
+Por la **regla de inmutabilidad** (ningún archivo de las specs 001, 002, 003, 007, 008 y 010 se modifica), la identidad del paciente sigue en USUARIO, con las restricciones de la spec 002. La 006 responde con errores de validación claros y **no inventa** correos ni celulares de relleno (aprobado por el PO el 2026-11-29). Detalle en `specs/006-pacientes/research.md` (R-03).
+
+| Spec 006 pide | USUARIO hoy (spec 002) | Respuesta de la 006 |
+|---|---|---|
+| `correo` único **si existe** (opcional) | `correo` VARCHAR(40) **NOT NULL** UNIQUE | 422 `details.correo = 'Obligatorio'` · 409 `DUPLICADO` |
+| `celular` sin unicidad (hermanos y acudientes lo comparten) | `celular` VARCHAR(12) **UNIQUE**, CHECK 10–12 dígitos | 409 `DUPLICADO` `details.celular` · 422 si no tiene 10–12 dígitos |
+| `tipo_documento` con **RC** (registro civil) | ENUM('CC','CE','TI','PAS') | 422 «El registro civil (RC) aún no está soportado…» |
+| `nombre` hasta 30 caracteres | `nombre` VARCHAR(20) | 422 «Máximo 20 caracteres» |
+
+**Ajuste sugerido para la dueña de la spec 002** (cambio coordinado; la 006 **no necesita cambios de código** porque reutiliza `usuarioService.validarDatosPersonales` y `verificarDuplicados`):
+
+1. `USUARIO.nombre` → VARCHAR(30) y `.texto('nombre', …, { max: 30 })` en `validarDatosPersonales`.
+2. Agregar `'RC'` a `TIPOS_DOCUMENTO` y al ENUM de `USUARIO.tipo_documento`.
+3. Permitir celular compartido: quitar `uq_usuario_celular`, o limitarlo a los roles distintos de PACIENTE, y ajustar `verificarDuplicados`.
+4. Permitir pacientes sin correo propio: `correo` NULL con UNIQUE (MySQL admite varios NULL). Esto también requiere revisar el inicio de sesión (003), que usa el correo como usuario.
+
+Los puntos 1 y 2 son de bajo riesgo. Los puntos 3 y 4 afectan el inicio de sesión y la recuperación de contraseña (003), por lo que conviene acordarlos con el PO.

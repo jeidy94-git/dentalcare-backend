@@ -42,5 +42,24 @@ router.use('/pacientes', require('./paciente-cobros.routes'));
 
 // Spec 011 · Insumos
 router.use('/insumos', require('./insumo.routes'));
+// Spec 006 · Pacientes. Va DESPUÉS de paciente-citas y paciente-cobros: maneja /, /me y /:id.
+router.use('/pacientes', require('./paciente.routes'));
+// Spec 004 · Especialistas. Después de especialista-citas (008): /me/citas y /:id/disponibilidad son de la 008.
+router.use('/especialistas', require('./especialista.routes'));
+
+// Spec 005 · Horarios, novedades y asistencia (configura el puerto `agenda` de la 008).
+const horario = require('./horario.routes');
+router.use('/horarios', horario.horarioRoutes);
+router.use('/novedades', horario.novedadRoutes);
+router.use('/asistencias', horario.asistenciaRoutes);
+router.use('/especialistas', horario.especialistaNovedadesRoutes);
+
+// Spec 009 · Historia clínica (configura el puerto `alertas` de la 008). En /pacientes solo /:id/historia-clinica.
+const historia = require('./historia-clinica.routes');
+router.use('/pacientes', historia.pacienteHistoriaRoutes);
+router.use('/historias-clinicas', historia.historiaRoutes);
+router.use('/evoluciones', historia.evolucionRoutes);
+router.use('/archivos-clinicos', historia.archivoRoutes);
+router.use('/planes-tratamiento', historia.planRoutes);
 
 module.exports = router;
