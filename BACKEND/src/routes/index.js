@@ -50,4 +50,12 @@ router.use('/novedades', horario.novedadRoutes);
 router.use('/asistencias', horario.asistenciaRoutes);
 router.use('/especialistas', horario.especialistaNovedadesRoutes);
 
+// Spec 009 · Historia clínica (configura el puerto `alertas` de la 008). En /pacientes solo /:id/historia-clinica.
+const historia = require('./historia-clinica.routes');
+router.use('/pacientes', historia.pacienteHistoriaRoutes);
+router.use('/historias-clinicas', historia.historiaRoutes);
+router.use('/evoluciones', historia.evolucionRoutes);
+router.use('/archivos-clinicos', historia.archivoRoutes);
+router.use('/planes-tratamiento', historia.planRoutes);
+
 module.exports = router;

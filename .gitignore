@@ -2,6 +2,9 @@
 node_modules/
 .env
 
+# Archivos clínicos (spec 009, RNF-PRI-04): datos sensibles, nunca en el repositorio
+BACKEND/almacenamiento/
+
 # Pruebas
 coverage/
 

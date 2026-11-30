@@ -266,3 +266,34 @@ INSERT INTO `PAGO` (`id_pago`, `id_cobro`, `concepto`, `metodo`, `valor`, `refer
 INSERT INTO `PAGO_CUOTA` (`id_pago`, `id_cuota`, `valor`) VALUES (5, 1, 500000.00);
 
 INSERT INTO `CONSECUTIVO` (`nombre`, `valor`) VALUES ('COBRO', 5);
+
+-- ============================================================================
+-- Spec 009 · Historia clínica
+-- ============================================================================
+
+-- Tratamientos que exigen consentimiento informado (HU-77, RN-19): endodoncia y diseño de sonrisa.
+UPDATE `TRATAMIENTO` SET `requiere_consentimiento` = 1 WHERE `id_tratamiento` IN (4, 5);
+
+-- Historias de Andrés (paciente 1, sin alergias: las pruebas de la 008 esperan alertas vacías en sus citas)
+-- y de Carolina (paciente 2, alérgica a la penicilina y al látex: demo de RNF-SAF-01). Las abrió Roberto.
+INSERT INTO `HISTORIA_CLINICA` (`id_historia`, `id_paciente`, `fecha_apertura`, `antecedentes_medicos`, `antecedentes_odontologicos`, `alergias`, `medicamentos`, `habitos`, `id_especialista_apertura`) VALUES
+(1, 1, '2026-11-20', 'Hipertensión arterial controlada', 'Ortodoncia en la adolescencia; última limpieza hace 2 años', NULL, 'Losartán 50 mg diario', 'Bruxismo nocturno; café 3 tazas al día', 1),
+(2, 2, '2026-11-23', 'Sin antecedentes de importancia', 'Sensibilidad dental al frío', 'Penicilina; látex', NULL, 'No fuma', 1);
+
+INSERT INTO `ANAMNESIS_REGISTRO` (`id_registro`, `id_historia`, `antecedentes_medicos`, `antecedentes_odontologicos`, `alergias`, `medicamentos`, `habitos`, `id_especialista`, `created_at`) VALUES
+(1, 1, 'Hipertensión arterial controlada', 'Ortodoncia en la adolescencia; última limpieza hace 2 años', NULL, 'Losartán 50 mg diario', 'Bruxismo nocturno; café 3 tazas al día', 1, '2026-11-20 09:05:00.000'),
+(2, 2, 'Sin antecedentes de importancia', 'Sensibilidad dental al frío', 'Penicilina; látex', NULL, 'No fuma', 1, '2026-11-23 15:05:00.000');
+
+-- Evolución de la cita 5 (valoración inicial, REALIZADA) con una aclaración posterior (RN-18).
+INSERT INTO `EVOLUCION` (`id_evolucion`, `id_historia`, `id_cita`, `id_especialista`, `fecha_hora`, `motivo_consulta`, `diagnostico`, `codigo_cie10`, `procedimiento`, `observaciones`, `es_aclaracion_de`) VALUES
+(1, 1, 5, 1, '2026-11-20 09:28:00.000', 'Valoración inicial y dolor en molar inferior izquierdo', 'Caries de dentina en la pieza 36', 'K02.1', 'Examen clínico, radiografía periapical y profilaxis', 'Se propone obturación de la 36', NULL),
+(2, 1, NULL, 1, '2026-11-20 10:15:00.000', 'Aclaración de la evolución 1', NULL, NULL, NULL, 'La caries compromete la superficie oclusal; no hay compromiso pulpar', 1);
+
+-- Odontograma de Andrés: la 36 pasó de caries a obturada (el registro anterior queda en el historial).
+INSERT INTO `ODONTOGRAMA_REGISTRO` (`id_registro`, `id_historia`, `pieza`, `superficie`, `hallazgo`, `fecha`, `id_especialista`, `vigente`) VALUES
+(1, 1, 36, 'OCLUSAL',  'CARIES',     '2026-11-20 09:20:00.000', 1, 0),
+(2, 1, 36, 'OCLUSAL',  'OBTURADO',   '2026-11-20 09:25:00.000', 1, 1),
+(3, 1, 18, 'COMPLETA', 'AUSENTE',    '2026-11-20 09:21:00.000', 1, 1),
+(4, 1, 46, 'COMPLETA', 'ENDODONCIA', '2026-11-20 09:22:00.000', 1, 1),
+(5, 1, 11, 'VESTIBULAR', 'FRACTURA', '2026-11-20 09:23:00.000', 1, 1),
+(6, 2, 26, 'OCLUSAL',  'SELLANTE',   '2026-11-23 15:10:00.000', 1, 1);
