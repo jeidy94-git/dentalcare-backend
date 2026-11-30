@@ -100,7 +100,7 @@ describe('US5 · consultar la historia (HU-75) y acceso restringido (RN-17)', ()
         expect(h).toMatchObject({ idHistoria: 1, paciente: { idPaciente: 1, nombre: 'Andrés' }, alertas: [], documento: 'RESERVADO' });
         expect(h.evoluciones).toHaveLength(1);
         expect(h.evoluciones[0]).toMatchObject({ idEvolucion: 1, idCita: 5, codigoCie10: 'K02.1', aclaraciones: [expect.objectContaining({ idEvolucion: 2 })] });
-        expect(h.odontograma).toHaveLength(5);
+        expect(h.odontograma).toHaveLength(4); // 5 registros, 4 vigentes (la caries de la 36 quedó en el historial)
         expect(h).toEqual(expect.objectContaining({ archivos: [], planesTratamiento: [], consentimientos: [], actualizacionesAnamnesis: expect.any(Array) }));
     });
 

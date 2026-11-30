@@ -1344,7 +1344,7 @@ function peticionArchivo(nombre, idHistoria, { contenido, tipoMime, query, auth 
 const hc_hu75 = carpeta('HU-75 · Consultar la historia (RN-17)', [
     peticion('200 · Roberto (tratante) ve la historia de Andrés', 'GET', '/pacientes/1/historia-clinica', {
         auth: 'especialista', status: 200,
-        tests: [datos, "pm.test('sin alertas, evolución con aclaración y odontograma', () => { pm.expect(d.alertas).to.eql([]); pm.expect(d.evoluciones[0].aclaraciones).to.have.lengthOf(1); pm.expect(d.odontograma.length).to.be.at.least(5); pm.expect(d.documento).to.eql('RESERVADO'); });"],
+        tests: [datos, "pm.test('sin alertas, evolución con aclaración y odontograma', () => { pm.expect(d.alertas).to.eql([]); pm.expect(d.evoluciones[0].aclaraciones).to.have.lengthOf(1); pm.expect(d.odontograma.length).to.be.at.least(4); pm.expect(d.documento).to.eql('RESERVADO'); });"],
     }),
     peticion('200 · el Administrador ve la de Carolina con sus alergias', 'GET', '/historias-clinicas/2', {
         status: 200,

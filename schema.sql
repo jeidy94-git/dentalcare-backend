@@ -615,11 +615,11 @@ CREATE TABLE `PLAN_TRATAMIENTO` (
   `created_at`      DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at`      DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id_plan`),
-  KEY `idx_plan_historia` (`id_historia`, `fecha`),
-  CONSTRAINT `fk_plan_historia` FOREIGN KEY (`id_historia`) REFERENCES `HISTORIA_CLINICA` (`id_historia`) ON UPDATE CASCADE,
-  CONSTRAINT `fk_plan_especialista` FOREIGN KEY (`id_especialista`) REFERENCES `ESPECIALISTA` (`id_especialista`) ON UPDATE CASCADE,
-  CONSTRAINT `chk_plan_estado` CHECK (`estado` IN ('PROPUESTO', 'ACEPTADO', 'EN_CURSO', 'TERMINADO')),
-  CONSTRAINT `chk_plan_total` CHECK (`total` >= 0)
+  KEY `idx_plantrat_historia` (`id_historia`, `fecha`),
+  CONSTRAINT `fk_plantrat_historia` FOREIGN KEY (`id_historia`) REFERENCES `HISTORIA_CLINICA` (`id_historia`) ON UPDATE CASCADE,
+  CONSTRAINT `fk_plantrat_especialista` FOREIGN KEY (`id_especialista`) REFERENCES `ESPECIALISTA` (`id_especialista`) ON UPDATE CASCADE,
+  CONSTRAINT `chk_plantrat_estado` CHECK (`estado` IN ('PROPUESTO', 'ACEPTADO', 'EN_CURSO', 'TERMINADO')),
+  CONSTRAINT `chk_plantrat_total` CHECK (`total` >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Ítems del plan con su precio y avance. Sin ON DELETE hacia TRATAMIENTO (RN-13).
