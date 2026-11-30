@@ -179,6 +179,10 @@
     {
       "key": "idPago",
       "value": ""
+    },
+    {
+      "key": "idInsumo",
+      "value": ""
     }
   ],
   "item": [
@@ -8561,6 +8565,798 @@
               "})();"
             ]
           }
+        }
+      ]
+    },
+    {
+      "name": "011 - Insumos",
+      "description": "Spec 011 · HU-89..HU-90 · contrato: specs/011-insumos/contracts/insumos.api.md. Crea sus propios insumos; el especialista consume en la cita 5 de la semilla (REALIZADA y suya).",
+      "item": [
+        {
+          "name": "Seguridad (401 · 403)",
+          "description": "RNF-SEG-04 · research R-02: el especialista actúa por identidad (catálogo activo y consumos de sus citas).",
+          "item": [
+            {
+              "name": "401 · sin token",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/insumos"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('error.code = TOKEN_REQUERIDO', () => pm.expect(pm.response.json().error.code).to.eql('TOKEN_REQUERIDO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · la recepción no ve insumos",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · el especialista no crea insumos",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenEspecialista}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Anestesia lidocaína\",\n  \"unidad\": \"unidad\",\n  \"stockMinimo\": 5\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-89 · Registrar y consultar insumos",
+          "description": "RF-INS-01 · RF-INS-02",
+          "item": [
+            {
+              "name": "201 · registrar Anestesia lidocaína (existencia 0)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Anestesia lidocaína\",\n  \"unidad\": \"unidad\",\n  \"stockMinimo\": 5\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('ACTIVO con existencia 0 y bajo el mínimo', () => { pm.expect(d.estado).to.eql('ACTIVO'); pm.expect(d.existencia).to.eql(0); pm.expect(d.bajoMinimo).to.eql(true); });",
+                      "pm.collectionVariables.set('idInsumo', d.idInsumo);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · nombre repetido",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"ANESTESIA LIDOCAINA\",\n  \"unidad\": \"unidad\",\n  \"stockMinimo\": 5\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = DUPLICADO', () => pm.expect(pm.response.json().error.code).to.eql('DUPLICADO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · campos vacíos",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · listado resaltando los que están bajo el mínimo",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos?bajoMinimo=true"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('todos bajo el mínimo', () => pm.expect(pm.response.json().data.every((i) => i.bajoMinimo)).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · el especialista consulta el catálogo activo",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenEspecialista}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('solo activos', () => pm.expect(pm.response.json().data.every((i) => i.estado === 'ACTIVO')).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · editar unidad y mínimo",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos/{{idInsumo}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Anestesia lidocaína\",\n  \"unidad\": \"cartucho\",\n  \"stockMinimo\": 8\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('cartucho, mínimo 8', () => { pm.expect(d.unidad).to.eql('cartucho'); pm.expect(d.stockMinimo).to.eql(8); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · la existencia no se edita",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos/{{idInsumo}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nombre\": \"Anestesia lidocaína\",\n  \"unidad\": \"unidad\",\n  \"stockMinimo\": 5,\n  \"existencia\": 100\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "404 · inexistente",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos/999"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+                      "pm.test('error.code = INSUMO_NO_EXISTE', () => pm.expect(pm.response.json().error.code).to.eql('INSUMO_NO_EXISTE'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-90 · Entradas, consumos y ajustes",
+          "description": "RF-INS-03 · RF-INS-04 · RN-23 · caso límite de ajuste",
+          "item": [
+            {
+              "name": "201 · entrada de 50 unidades",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos/{{idInsumo}}/movimientos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tipo\": \"ENTRADA\",\n  \"cantidad\": 50,\n  \"observacion\": \"Factura 1234\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('existencia 50', () => pm.expect(d.insumo.existencia).to.eql(50));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "201 · el especialista consume 2 en su cita realizada",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenEspecialista}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos/{{idInsumo}}/movimientos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tipo\": \"CONSUMO\",\n  \"cantidad\": 2,\n  \"idCita\": 5\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('existencia 48 y cita 5', () => { pm.expect(d.insumo.existencia).to.eql(48); pm.expect(d.movimiento.idCita).to.eql(5); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · consumo en una cita pendiente",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenEspecialista}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos/{{idInsumo}}/movimientos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tipo\": \"CONSUMO\",\n  \"cantidad\": 1,\n  \"idCita\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = CITA_NO_REALIZADA', () => pm.expect(pm.response.json().error.code).to.eql('CITA_NO_REALIZADA'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · el especialista no registra entradas",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenEspecialista}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos/{{idInsumo}}/movimientos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tipo\": \"ENTRADA\",\n  \"cantidad\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · consumo mayor que la existencia (RN-23)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos/{{idInsumo}}/movimientos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tipo\": \"CONSUMO\",\n  \"cantidad\": 1000\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = EXISTENCIA_INSUFICIENTE', () => pm.expect(pm.response.json().error.code).to.eql('EXISTENCIA_INSUFICIENTE'));",
+                      "pm.test('informa la existencia', () => pm.expect(pm.response.json().error.details.existencia).to.eql(48));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "201 · ajuste por inventario físico",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos/{{idInsumo}}/movimientos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tipo\": \"AJUSTE\",\n  \"existenciaFisica\": 45.5,\n  \"observacion\": \"Conteo físico de fin de mes\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('variación -2.5', () => { pm.expect(d.movimiento.variacion).to.eql(-2.5); pm.expect(d.insumo.existencia).to.eql(45.5); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · ajuste sin observación",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos/{{idInsumo}}/movimientos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tipo\": \"AJUSTE\",\n  \"existenciaFisica\": 40\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · historial de movimientos",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos/{{idInsumo}}/movimientos"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('3 movimientos, el más reciente primero', () => { const b = pm.response.json(); pm.expect(b.meta.total).to.eql(3); pm.expect(b.data[0].tipo).to.eql('AJUSTE'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · desactivar",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos/{{idInsumo}}/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"INACTIVO\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · un insumo inactivo no admite movimientos",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos/{{idInsumo}}/movimientos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tipo\": \"ENTRADA\",\n  \"cantidad\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = INSUMO_INACTIVO', () => pm.expect(pm.response.json().error.code).to.eql('INSUMO_INACTIVO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · reactivar",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/insumos/{{idInsumo}}/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"ACTIVO\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     }

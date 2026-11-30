@@ -40,4 +40,7 @@ router.use('/cuotas', require('./cuota.routes'));
 router.use('/pagos', require('./pago.routes'));
 router.use('/pacientes', require('./paciente-cobros.routes'));
 
+// Spec 011 · Insumos
+router.use('/insumos', require('./insumo.routes'));
+
 module.exports = router;

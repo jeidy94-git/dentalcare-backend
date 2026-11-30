@@ -1110,6 +1110,86 @@ const carpetaCobros = {
     event: [{ listen: 'prerequest', script: { type: 'text/javascript', exec: fechasCobros } }],
 };
 
+// ------------------------------------------------------------------ 011 - Insumos
+// Crea sus propios insumos. Roberto (tokenEspecialista) consume en la cita 5 de la semilla (REALIZADA, suya);
+// la cita 1 sigue PENDIENTE (la 008 solo intenta eliminarla y recibe 409).
+const ANESTESIA = { nombre: 'Anestesia lidocaína', unidad: 'unidad', stockMinimo: 5 };
+const MOVIMIENTOS_INSUMO = '/insumos/{{idInsumo}}/movimientos';
+
+const in_seguridad = carpeta('Seguridad (401 · 403)', [
+    peticion('401 · sin token', 'GET', '/insumos', { auth: null, status: 401, code: 'TOKEN_REQUERIDO' }),
+    peticion('403 · la recepción no ve insumos', 'GET', '/insumos', { auth: 'recepcion', status: 403, code: 'SIN_PERMISO' }),
+    peticion('403 · el especialista no crea insumos', 'POST', '/insumos', { auth: 'especialista', body: ANESTESIA, status: 403, code: 'SIN_PERMISO' }),
+], 'RNF-SEG-04 · research R-02: el especialista actúa por identidad (catálogo activo y consumos de sus citas).');
+
+const in_hu89 = carpeta('HU-89 · Registrar y consultar insumos', [
+    peticion('201 · registrar Anestesia lidocaína (existencia 0)', 'POST', '/insumos', {
+        body: ANESTESIA, status: 201,
+        tests: [
+            datos,
+            "pm.test('ACTIVO con existencia 0 y bajo el mínimo', () => { pm.expect(d.estado).to.eql('ACTIVO'); pm.expect(d.existencia).to.eql(0); pm.expect(d.bajoMinimo).to.eql(true); });",
+            "pm.collectionVariables.set('idInsumo', d.idInsumo);",
+        ],
+    }),
+    peticion('409 · nombre repetido', 'POST', '/insumos', { body: { ...ANESTESIA, nombre: 'ANESTESIA LIDOCAINA' }, status: 409, code: 'DUPLICADO' }),
+    peticion('422 · campos vacíos', 'POST', '/insumos', { body: {}, status: 422, code: 'VALIDACION' }),
+    peticion('200 · listado resaltando los que están bajo el mínimo', 'GET', '/insumos?bajoMinimo=true', {
+        status: 200,
+        tests: ["pm.test('todos bajo el mínimo', () => pm.expect(pm.response.json().data.every((i) => i.bajoMinimo)).to.eql(true));"],
+    }),
+    peticion('200 · el especialista consulta el catálogo activo', 'GET', '/insumos', {
+        auth: 'especialista', status: 200,
+        tests: ["pm.test('solo activos', () => pm.expect(pm.response.json().data.every((i) => i.estado === 'ACTIVO')).to.eql(true));"],
+    }),
+    peticion('200 · editar unidad y mínimo', 'PUT', '/insumos/{{idInsumo}}', {
+        body: { ...ANESTESIA, unidad: 'cartucho', stockMinimo: 8 }, status: 200,
+        tests: [datos, "pm.test('cartucho, mínimo 8', () => { pm.expect(d.unidad).to.eql('cartucho'); pm.expect(d.stockMinimo).to.eql(8); });"],
+    }),
+    peticion('422 · la existencia no se edita', 'PUT', '/insumos/{{idInsumo}}', { body: { ...ANESTESIA, existencia: 100 }, status: 422, code: 'VALIDACION' }),
+    peticion('404 · inexistente', 'GET', '/insumos/999', { status: 404, code: 'INSUMO_NO_EXISTE' }),
+], 'RF-INS-01 · RF-INS-02');
+
+const in_hu90 = carpeta('HU-90 · Entradas, consumos y ajustes', [
+    peticion('201 · entrada de 50 unidades', 'POST', MOVIMIENTOS_INSUMO, {
+        body: { tipo: 'ENTRADA', cantidad: 50, observacion: 'Factura 1234' }, status: 201,
+        tests: [datos, "pm.test('existencia 50', () => pm.expect(d.insumo.existencia).to.eql(50));"],
+    }),
+    peticion('201 · el especialista consume 2 en su cita realizada', 'POST', MOVIMIENTOS_INSUMO, {
+        auth: 'especialista', body: { tipo: 'CONSUMO', cantidad: 2, idCita: 5 }, status: 201,
+        tests: [datos, "pm.test('existencia 48 y cita 5', () => { pm.expect(d.insumo.existencia).to.eql(48); pm.expect(d.movimiento.idCita).to.eql(5); });"],
+    }),
+    peticion('409 · consumo en una cita pendiente', 'POST', MOVIMIENTOS_INSUMO, {
+        auth: 'especialista', body: { tipo: 'CONSUMO', cantidad: 1, idCita: 1 }, status: 409, code: 'CITA_NO_REALIZADA',
+    }),
+    peticion('403 · el especialista no registra entradas', 'POST', MOVIMIENTOS_INSUMO, {
+        auth: 'especialista', body: { tipo: 'ENTRADA', cantidad: 1 }, status: 403, code: 'SIN_PERMISO',
+    }),
+    peticion('409 · consumo mayor que la existencia (RN-23)', 'POST', MOVIMIENTOS_INSUMO, {
+        body: { tipo: 'CONSUMO', cantidad: 1000 }, status: 409, code: 'EXISTENCIA_INSUFICIENTE',
+        tests: ["pm.test('informa la existencia', () => pm.expect(pm.response.json().error.details.existencia).to.eql(48));"],
+    }),
+    peticion('201 · ajuste por inventario físico', 'POST', MOVIMIENTOS_INSUMO, {
+        body: { tipo: 'AJUSTE', existenciaFisica: 45.5, observacion: 'Conteo físico de fin de mes' }, status: 201,
+        tests: [datos, "pm.test('variación -2.5', () => { pm.expect(d.movimiento.variacion).to.eql(-2.5); pm.expect(d.insumo.existencia).to.eql(45.5); });"],
+    }),
+    peticion('422 · ajuste sin observación', 'POST', MOVIMIENTOS_INSUMO, {
+        body: { tipo: 'AJUSTE', existenciaFisica: 40 }, status: 422, code: 'VALIDACION',
+    }),
+    peticion('200 · historial de movimientos', 'GET', MOVIMIENTOS_INSUMO, {
+        status: 200,
+        tests: ["pm.test('3 movimientos, el más reciente primero', () => { const b = pm.response.json(); pm.expect(b.meta.total).to.eql(3); pm.expect(b.data[0].tipo).to.eql('AJUSTE'); });"],
+    }),
+    peticion('200 · desactivar', 'PATCH', '/insumos/{{idInsumo}}/estado', { body: { estado: 'INACTIVO' }, status: 200 }),
+    peticion('409 · un insumo inactivo no admite movimientos', 'POST', MOVIMIENTOS_INSUMO, {
+        body: { tipo: 'ENTRADA', cantidad: 1 }, status: 409, code: 'INSUMO_INACTIVO',
+    }),
+    peticion('200 · reactivar', 'PATCH', '/insumos/{{idInsumo}}/estado', { body: { estado: 'ACTIVO' }, status: 200 }),
+], 'RF-INS-03 · RF-INS-04 · RN-23 · caso límite de ajuste');
+
+const carpetaInsumos = carpeta('011 - Insumos', [in_seguridad, in_hu89, in_hu90],
+    'Spec 011 · HU-89..HU-90 · contrato: specs/011-insumos/contracts/insumos.api.md. Crea sus propios insumos; ' +
+    'el especialista consume en la cita 5 de la semilla (REALIZADA y suya).');
+
 // ------------------------------------------------------------------ scripts de colección
 const firmarJwt = [
     '// Firma JWT HS256 con jwtSecret (el mismo JWT_SECRET de BACKEND/.env). Nunca guarde tokens ni el secreto en el repositorio.',
@@ -1189,6 +1269,7 @@ const coleccion = {
         { key: 'idCobroPlan2', value: '' },
         { key: 'idPlanPago', value: '' },
         { key: 'idPago', value: '' },
+        { key: 'idInsumo', value: '' },
     ],
     item: [
         carpeta('001 - Roles y Permisos', [seguridad, hu08catalogo, hu01, hu03y05, hu04, hu02, hu08y10, hu09, hu06, hu07],
@@ -1201,6 +1282,7 @@ const coleccion = {
             'Spec 007 · HU-50..HU-55 · contrato: specs/007-tratamientos/contracts/tratamientos.api.md'),
         carpetaCitas,
         carpetaCobros,
+        carpetaInsumos,
     ],
 };
 
