@@ -31,6 +31,7 @@ DROP TABLE IF EXISTS `COBRO`;
 DROP TABLE IF EXISTS `CONSECUTIVO`;
 DROP TABLE IF EXISTS `CITA_TRATAMIENTO`;
 DROP TABLE IF EXISTS `CITA`;
+DROP TABLE IF EXISTS `ASISTENCIA`;
 DROP TABLE IF EXISTS `NOVEDAD`;
 DROP TABLE IF EXISTS `HORARIO`;
 DROP TABLE IF EXISTS `ESPECIALISTA`;
@@ -231,8 +232,11 @@ CREATE TABLE `ESPECIALISTA` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ============================================================================
--- PROPIEDAD DE LA SPEC 005 · Horarios y novedades  (tablas MÍNIMAS creadas por la spec 008)
--- La 005 las amplía (RN-08, RN-09, CRUD) conservando estas columnas y valores de estado.
+-- Spec 005 · Horarios, novedades y asistencia (RN-08, RN-09)
+-- HORARIO y NOVEDAD las creó mínimas la spec 008: se conservan sus columnas y valores de estado
+-- (contrato specs/008-citas/contracts/integracion-004-005-006.md §1). La no-superposición de franjas (RN-08)
+-- la garantiza el servicio en una transacción con FOR UPDATE sobre ESPECIALISTA (MySQL no tiene
+-- restricciones de exclusión por rango). Una novedad PENDIENTE o VIGENTE reemplaza el horario de su fecha.
 -- ============================================================================
 CREATE TABLE `HORARIO` (
   `id_horario`      INT         NOT NULL AUTO_INCREMENT,
@@ -267,6 +271,29 @@ CREATE TABLE `NOVEDAD` (
   CONSTRAINT `fk_novedad_especialista` FOREIGN KEY (`id_especialista`) REFERENCES `ESPECIALISTA` (`id_especialista`) ON UPDATE CASCADE,
   CONSTRAINT `chk_novedad_horas` CHECK (`hora_salida` > `hora_entrada`),
   CONSTRAINT `chk_novedad_estado` CHECK (`estado` IN ('PENDIENTE', 'VIGENTE', 'CANCELADA', 'TERMINADA'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Llegada y salida del personal (HU-41). Un registro por especialista y día; horas del servidor.
+-- minutos_retraso: minutos tarde frente al inicio de su primera franja del día; solo se guarda si son 15 o más
+-- (FR-015), si no queda en 0.
+-- Sin ON DELETE hacia ESPECIALISTA: con asistencias no se elimina (spec 004, HU-30).
+CREATE TABLE `ASISTENCIA` (
+  `id_asistencia`     INT               NOT NULL AUTO_INCREMENT,
+  `id_especialista`   INT               NOT NULL,
+  `fecha`             DATE              NOT NULL,
+  `hora_llegada`      TIME              NOT NULL,
+  `hora_salida`       TIME              NULL,
+  `minutos_retraso`   SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `observacion`       VARCHAR(200)      NULL,
+  `id_registrado_por` INT               NULL,
+  `created_at`        DATETIME(3)       NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at`        DATETIME(3)       NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id_asistencia`),
+  UNIQUE KEY `uq_asistencia_especialista_fecha` (`id_especialista`, `fecha`),
+  KEY `idx_asistencia_fecha` (`fecha`),
+  CONSTRAINT `fk_asistencia_especialista` FOREIGN KEY (`id_especialista`) REFERENCES `ESPECIALISTA` (`id_especialista`) ON UPDATE CASCADE,
+  CONSTRAINT `fk_asistencia_registrado_por` FOREIGN KEY (`id_registrado_por`) REFERENCES `USUARIO` (`id_usuario`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `chk_asistencia_horas` CHECK (`hora_salida` IS NULL OR `hora_salida` >= `hora_llegada`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ============================================================================
@@ -454,7 +481,5 @@ CREATE TABLE `PAGO_CUOTA` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- (pendiente) Tablas de las siguientes specs, en orden de dependencias:
--- 004-especialistas      ampliación de ESPECIALISTA
--- 005-horarios-novedades ampliación de HORARIO y NOVEDAD; ASISTENCIA
 -- 006-pacientes          PACIENTE (ampliación de la ficha mínima)
 -- 009-historia-clinica   HISTORIA_CLINICA, CONSULTA, CONSULTA_SERVICIO, ODONTOGRAMA, DIENTE

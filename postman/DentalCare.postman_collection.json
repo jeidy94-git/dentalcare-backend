@@ -191,6 +191,34 @@
     {
       "key": "idUsuarioEspecialistaNueva",
       "value": ""
+    },
+    {
+      "key": "idHorario",
+      "value": ""
+    },
+    {
+      "key": "updatedAtHorario",
+      "value": ""
+    },
+    {
+      "key": "fechaNovedad",
+      "value": ""
+    },
+    {
+      "key": "fechaNovedad2",
+      "value": ""
+    },
+    {
+      "key": "idNovedad",
+      "value": ""
+    },
+    {
+      "key": "updatedAtNovedad",
+      "value": ""
+    },
+    {
+      "key": "idNovedad2",
+      "value": ""
     }
   ],
   "item": [
@@ -9341,6 +9369,1255 @@
               ]
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "005 - Horarios y novedades",
+      "description": "Spec 005 · HU-32..HU-41 · contrato: specs/005-horarios-novedades/contracts/horarios-novedades.api.md. Fechas dinámicas: {{fechaNovedad}} y {{fechaNovedad2}} (días hábiles a 35 días o más).",
+      "item": [
+        {
+          "name": "HU-32 / HU-33 · Horario semanal",
+          "description": "RF-HOR-01..04 · RN-08. El 409 CITAS_AFECTADAS se prueba en Jest.",
+          "item": [
+            {
+              "name": "201 · franja del domingo de Roberto",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/horarios",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1,\n  \"diaSemana\": 7,\n  \"horaInicio\": \"08:00\",\n  \"horaFin\": \"12:00\",\n  \"consultorio\": \"Consultorio 2\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.collectionVariables.set('idHorario', d.idHorario);",
+                      "pm.collectionVariables.set('updatedAtHorario', d.updatedAt);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · se superpone (10:00–13:00)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/horarios",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1,\n  \"diaSemana\": 7,\n  \"horaInicio\": \"10:00\",\n  \"horaFin\": \"13:00\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = HORARIO_SUPERPUESTO', () => pm.expect(pm.response.json().error.code).to.eql('HORARIO_SUPERPUESTO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · fin igual al inicio y fuera de 06:00–21:00",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/horarios",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1,\n  \"diaSemana\": 7,\n  \"horaInicio\": \"05:00\",\n  \"horaFin\": \"05:00\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · el especialista no configura horarios",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenEspecialista}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/horarios",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1,\n  \"diaSemana\": 7,\n  \"horaInicio\": \"14:00\",\n  \"horaFin\": \"16:00\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · filtrar por especialista y día",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/horarios?especialista=1&dia=1"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('mañana y tarde del lunes', () => pm.expect(pm.response.json().meta.total).to.eql(2));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · la recepción ajusta la hora de fin",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/horarios/{{idHorario}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"diaSemana\": 7,\n  \"horaInicio\": \"08:00\",\n  \"horaFin\": \"11:00\",\n  \"consultorio\": \"Consultorio 2\",\n  \"updatedAt\": \"{{updatedAtHorario}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('fin 11:00', () => pm.expect(pm.response.json().data.horaFin).to.eql('11:00'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · versión vieja",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/horarios/{{idHorario}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"diaSemana\": 7,\n  \"horaInicio\": \"08:00\",\n  \"horaFin\": \"10:00\",\n  \"updatedAt\": \"{{updatedAtHorario}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = DATOS_DESACTUALIZADOS', () => pm.expect(pm.response.json().error.code).to.eql('DATOS_DESACTUALIZADOS'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · inactivar (DELETE lógico)",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/horarios/{{idHorario}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('INACTIVO', () => pm.expect(pm.response.json().data.estado).to.eql('INACTIVO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · ya está inactiva",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/horarios/{{idHorario}}/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"INACTIVO\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = MISMO_ESTADO', () => pm.expect(pm.response.json().error.code).to.eql('MISMO_ESTADO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · el especialista solo ve sus franjas",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenEspecialista}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/horarios"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('todas de Roberto', () => pm.expect(pm.response.json().data.every((h) => h.idEspecialista === 1)).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · el paciente no ve horarios",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/horarios"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-34..HU-40 · Novedades",
+          "description": "RF-HOR-05..14 · RN-09",
+          "item": [
+            {
+              "name": "201 · novedad PENDIENTE (entrada 13:00, salida 18:00)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/novedades",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1,\n  \"fecha\": \"{{fechaNovedad}}\",\n  \"horaEntrada\": \"13:00\",\n  \"horaSalida\": \"18:00\",\n  \"motivo\": \"Capacitación en la mañana\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('pendiente', () => pm.expect(d.estado).to.eql('PENDIENTE'));",
+                      "pm.collectionVariables.set('idNovedad', d.idNovedad);",
+                      "pm.collectionVariables.set('updatedAtNovedad', d.updatedAt);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · la agenda de ese día usa la novedad",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/especialistas/1/disponibilidad?fecha={{fechaNovedad}}&tratamiento=1"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('sin horas de la mañana', () => pm.expect(JSON.stringify(pm.response.json().data)).to.not.include('\"09:00\"'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · jornada menor a 3 horas",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/novedades",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1,\n  \"fecha\": \"{{fechaNovedad2}}\",\n  \"horaEntrada\": \"13:00\",\n  \"horaSalida\": \"15:30\",\n  \"motivo\": \"Capacitación en la mañana\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · ya hay una activa ese día",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/novedades",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1,\n  \"fecha\": \"{{fechaNovedad}}\",\n  \"horaEntrada\": \"13:00\",\n  \"horaSalida\": \"18:00\",\n  \"motivo\": \"Capacitación en la mañana\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = NOVEDAD_DUPLICADA', () => pm.expect(pm.response.json().error.code).to.eql('NOVEDAD_DUPLICADA'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · listar (activas primero)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/novedades"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · buscar por especialista, rango y estado",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/novedades?especialista=1&desde={{fechaNovedad}}&hasta={{fechaNovedad}}&estado=pendiente"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('una', () => pm.expect(pm.response.json().meta.total).to.eql(1));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · mis novedades (Roberto)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenEspecialista}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/especialistas/me/novedades"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · el administrador no tiene «mis novedades»",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/especialistas/me/novedades"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · detalle con las citas del día",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/novedades/{{idNovedad}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('citasDelDia', () => pm.expect(pm.response.json().data.citasDelDia).to.be.an('array'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · editar la hora de salida",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/novedades/{{idNovedad}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1,\n  \"fecha\": \"{{fechaNovedad}}\",\n  \"horaEntrada\": \"13:00\",\n  \"horaSalida\": \"17:00\",\n  \"motivo\": \"Capacitación en la mañana\",\n  \"updatedAt\": \"{{updatedAtNovedad}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · editar una terminada",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/novedades/2",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1,\n  \"fecha\": \"{{fechaNovedad2}}\",\n  \"horaEntrada\": \"13:00\",\n  \"horaSalida\": \"18:00\",\n  \"motivo\": \"Capacitación en la mañana\",\n  \"updatedAt\": \"2026-11-01T00:00:00.000-05:00\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = NOVEDAD_NO_EDITABLE', () => pm.expect(pm.response.json().error.code).to.eql('NOVEDAD_NO_EDITABLE'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · pasar a VIGENTE",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/novedades/{{idNovedad}}/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"VIGENTE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · volver a PENDIENTE",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/novedades/{{idNovedad}}/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"PENDIENTE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = TRANSICION_INVALIDA', () => pm.expect(pm.response.json().error.code).to.eql('TRANSICION_INVALIDA'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · una vigente no se elimina (sugiere cancelar)",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/novedades/{{idNovedad}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = NOVEDAD_NO_ELIMINABLE', () => pm.expect(pm.response.json().error.code).to.eql('NOVEDAD_NO_ELIMINABLE'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · terminarla",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/novedades/{{idNovedad}}/estado",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estado\": \"TERMINADA\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "201 · otra novedad pendiente",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/novedades",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1,\n  \"fecha\": \"{{fechaNovedad2}}\",\n  \"horaEntrada\": \"13:00\",\n  \"horaSalida\": \"18:00\",\n  \"motivo\": \"Registrada por error\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.collectionVariables.set('idNovedad2', pm.response.json().data.idNovedad);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · eliminar la pendiente",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/novedades/{{idNovedad2}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('data = { eliminado: true }', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · el especialista no registra novedades",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenEspecialista}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/novedades",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1,\n  \"fecha\": \"{{fechaNovedad}}\",\n  \"horaEntrada\": \"13:00\",\n  \"horaSalida\": \"18:00\",\n  \"motivo\": \"Capacitación en la mañana\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-41 · Asistencia",
+          "description": "RF-HOR-15, RF-HOR-16",
+          "item": [
+            {
+              "name": "201 · la recepción registra la llegada de Roberto (hora del servidor)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/asistencias/llegada",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1,\n  \"horaLlegada\": \"03:00\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('hora del servidor', () => { pm.expect(d.horaLlegada).to.not.eql('03:00'); pm.expect(d.retraso).to.be.a('boolean'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · Roberto ya tiene la llegada de hoy",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenEspecialista}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/asistencias/llegada",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = LLEGADA_YA_REGISTRADA', () => pm.expect(pm.response.json().error.code).to.eql('LLEGADA_YA_REGISTRADA'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · salida con el tiempo trabajado",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/asistencias/salida",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('minutosTrabajados', () => pm.expect(pm.response.json().data.minutosTrabajados).to.be.at.least(0));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "409 · la salida no se repite",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/asistencias/salida",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+                      "pm.test('error.code = SALIDA_YA_REGISTRADA', () => pm.expect(pm.response.json().error.code).to.eql('SALIDA_YA_REGISTRADA'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · resumen de la semana del 20 al 27 de noviembre de 2026",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/asistencias?especialista=1&desde=2026-11-20&hasta=2026-11-27"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('5 trabajados, 1 retraso, 1 inasistencia', () => pm.expect(d.resumen[0]).to.include({ diasTrabajados: 5, retrasos: 1, inasistencias: 1 }));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · periodo mayor a 92 días",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/asistencias?desde=2026-01-01&hasta=2026-11-27"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · el paciente no registra asistencia",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/asistencias/llegada",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idEspecialista\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "const iso = (d) => d.toISOString().slice(0, 10);",
+              "const d = new Date(Date.now() - 5 * 3600 * 1000); d.setUTCDate(d.getUTCDate() + 35);",
+              "while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);",
+              "pm.collectionVariables.set('fechaNovedad', iso(d));",
+              "d.setUTCDate(d.getUTCDate() + 1); while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);",
+              "pm.collectionVariables.set('fechaNovedad2', iso(d));",
+              "})();"
+            ]
+          }
         }
       ]
     }
