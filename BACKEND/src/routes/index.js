@@ -62,4 +62,7 @@ router.use('/evoluciones', historia.evolucionRoutes);
 router.use('/archivos-clinicos', historia.archivoRoutes);
 router.use('/planes-tratamiento', historia.planRoutes);
 
+// Spec 012 · Tablero de indicadores
+router.use('/indicadores', require('./indicador.routes'));
+
 module.exports = router;
