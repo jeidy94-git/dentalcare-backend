@@ -9359,6 +9359,445 @@
           ]
         }
       ]
+    },
+    {
+      "name": "012 - Tablero de indicadores",
+      "description": "Spec 012 · HU-91..HU-96 · contrato: specs/012-tablero-indicadores/contracts/indicadores.api.md. Solo lectura; los montos exactos con la semilla se verifican en Jest (indicadores.api.test.js).",
+      "item": [
+        {
+          "name": "Seguridad (401 · 403)",
+          "description": "research R-01: HU-91..93 con tablero.ver o cobros.ver; HU-95 con tablero.ver + insumos.ver; HU-96 con tablero.ver.",
+          "item": [
+            {
+              "name": "401 · sin token",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/indicadores/ingresos-dia"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                      "pm.test('error.code = TOKEN_REQUERIDO', () => pm.expect(pm.response.json().error.code).to.eql('TOKEN_REQUERIDO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · el paciente no ve el tablero",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenPaciente}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/indicadores/ingresos-dia"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · el especialista no ve el tablero",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenEspecialista}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/indicadores/tratamientos-top"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · la recepción no ve el tablero mensual",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/indicadores/mensual"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "403 · la recepción no ve los insumos",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/indicadores/insumos"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = SIN_PERMISO', () => pm.expect(pm.response.json().error.code).to.eql('SIN_PERMISO'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-91 a HU-94 · Tablero del día",
+          "description": "RF-DES-01..04 · RN-24 · SC-002",
+          "item": [
+            {
+              "name": "200 · tratamientos por especialista (recepción)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/indicadores/tratamientos-por-especialista"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('a lo sumo un grupo destacado y con el máximo', () => { const max = Math.max(0, ...d.especialistas.map((e) => e.tratamientos)); pm.expect(d.especialistas.filter((e) => e.esMayor).every((e) => e.tratamientos === max && max > 0)).to.eql(true); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · día sin cobros -> 0 y sin datos",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/indicadores/tratamientos-por-especialista?fecha=2025-01-02"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('Sin datos para el periodo', () => { pm.expect(d.total).to.eql(0); pm.expect(d.mensaje).to.eql('Sin datos para el periodo'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · top 5 del mes",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/indicadores/tratamientos-top"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('máximo 5, ordenado por cantidad', () => { pm.expect(d.tratamientos.length).to.be.at.most(5); const c = d.tratamientos.map((t) => t.cantidad); pm.expect(c).to.eql([...c].sort((a, b) => b - a)); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · mes inválido",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/indicadores/tratamientos-top?mes=2026-13"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · ingresos del día por método",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/indicadores/ingresos-dia"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('los tres métodos', () => pm.expect(d.porMetodo.map((m) => m.metodo)).to.eql(['EFECTIVO', 'TARJETA', 'TRANSFERENCIA']));",
+                      "pm.test('total = suma de los métodos', () => pm.expect(d.total).to.be.closeTo(d.porMetodo.reduce((s, m) => s + m.total, 0), 0.001));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · RN-24: el 2026-11-20 no suma el cobro anulado CB-000005",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/indicadores/ingresos-dia?fecha=2026-11-20"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('los tres métodos', () => pm.expect(d.porMetodo.map((m) => m.metodo)).to.eql(['EFECTIVO', 'TARJETA', 'TRANSFERENCIA']));",
+                      "pm.test('el pago del anulado no aparece', () => pm.expect(d.pagos).to.be.below(2));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · HU-94 tratamientos activos (spec 007)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/tratamientos?estado=activo"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "pm.test('solo activos y meta.total', () => { const b = pm.response.json(); pm.expect(b.data.every((t) => t.estado === 'ACTIVO')).to.eql(true); pm.expect(b.meta.total).to.be.a('number'); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "HU-95 / HU-96 · Insumos y tablero mensual (administrador)",
+          "description": "RF-DES-05..07",
+          "item": [
+            {
+              "name": "200 · insumos de la semana y alerta (umbral = mayor entre 5 y el mínimo)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/indicadores/insumos"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('cada alerta está bajo su umbral', () => pm.expect(d.enAlerta.every((i) => i.existencia < i.umbral && i.umbral >= 5)).to.eql(true));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · tablero del mes",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/indicadores/mensual"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('los tres métodos', () => pm.expect(d.pagosTotales.porMetodo.map((m) => m.metodo)).to.eql(['EFECTIVO', 'TARJETA', 'TRANSFERENCIA']));",
+                      "pm.test('series para los gráficos', () => { pm.expect(d.ganancias).to.have.property('facturadoNeto'); pm.expect(d.pagosPorEspecialista).to.be.an('array'); pm.expect(d.tratamientosTop).to.be.an('array'); pm.expect(d.insumos).to.be.an('array'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · FR-007: mes sin datos",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/indicadores/mensual?mes=2025-01"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('sinDatos', () => { pm.expect(d.sinDatos).to.eql(true); pm.expect(d.mensaje).to.eql('Sin datos para el periodo'); });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · mes inválido",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/indicadores/mensual?mes=noviembre"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

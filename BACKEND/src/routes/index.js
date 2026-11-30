@@ -43,4 +43,7 @@ router.use('/pacientes', require('./paciente-cobros.routes'));
 // Spec 011 · Insumos
 router.use('/insumos', require('./insumo.routes'));
 
+// Spec 012 · Tablero de indicadores
+router.use('/indicadores', require('./indicador.routes'));
+
 module.exports = router;

@@ -1190,6 +1190,64 @@ const carpetaInsumos = carpeta('011 - Insumos', [in_seguridad, in_hu89, in_hu90]
     'Spec 011 · HU-89..HU-90 · contrato: specs/011-insumos/contracts/insumos.api.md. Crea sus propios insumos; ' +
     'el especialista consume en la cita 5 de la semilla (REALIZADA y suya).');
 
+// ------------------------------------------------------------------ 012 - Tablero de indicadores
+// Corre al final: las carpetas 008, 010 y 011 ya crearon y anularon cobros, así que valida estructura y reglas
+// (RN-24, series completas, sinDatos) en lugar de montos fijos; los montos exactos los cubre Jest con la semilla.
+const metodosCompletos = "pm.test('los tres métodos', () => pm.expect(d.porMetodo.map((m) => m.metodo)).to.eql(['EFECTIVO', 'TARJETA', 'TRANSFERENCIA']));";
+const ix_seguridad = carpeta('Seguridad (401 · 403)', [
+    peticion('401 · sin token', 'GET', '/indicadores/ingresos-dia', { auth: null, status: 401, code: 'TOKEN_REQUERIDO' }),
+    peticion('403 · el paciente no ve el tablero', 'GET', '/indicadores/ingresos-dia', { auth: 'paciente', status: 403, code: 'SIN_PERMISO' }),
+    peticion('403 · el especialista no ve el tablero', 'GET', '/indicadores/tratamientos-top', { auth: 'especialista', status: 403, code: 'SIN_PERMISO' }),
+    peticion('403 · la recepción no ve el tablero mensual', 'GET', '/indicadores/mensual', { auth: 'recepcion', status: 403, code: 'SIN_PERMISO' }),
+    peticion('403 · la recepción no ve los insumos', 'GET', '/indicadores/insumos', { auth: 'recepcion', status: 403, code: 'SIN_PERMISO' }),
+], 'research R-01: HU-91..93 con tablero.ver o cobros.ver; HU-95 con tablero.ver + insumos.ver; HU-96 con tablero.ver.');
+
+const ix_hu91a94 = carpeta('HU-91 a HU-94 · Tablero del día', [
+    peticion('200 · tratamientos por especialista (recepción)', 'GET', '/indicadores/tratamientos-por-especialista', {
+        auth: 'recepcion', status: 200,
+        tests: [datos, "pm.test('a lo sumo un grupo destacado y con el máximo', () => { const max = Math.max(0, ...d.especialistas.map((e) => e.tratamientos)); pm.expect(d.especialistas.filter((e) => e.esMayor).every((e) => e.tratamientos === max && max > 0)).to.eql(true); });"],
+    }),
+    peticion('200 · día sin cobros -> 0 y sin datos', 'GET', '/indicadores/tratamientos-por-especialista?fecha=2025-01-02', {
+        status: 200, tests: [datos, "pm.test('Sin datos para el periodo', () => { pm.expect(d.total).to.eql(0); pm.expect(d.mensaje).to.eql('Sin datos para el periodo'); });"],
+    }),
+    peticion('200 · top 5 del mes', 'GET', '/indicadores/tratamientos-top', {
+        auth: 'recepcion', status: 200,
+        tests: [datos, "pm.test('máximo 5, ordenado por cantidad', () => { pm.expect(d.tratamientos.length).to.be.at.most(5); const c = d.tratamientos.map((t) => t.cantidad); pm.expect(c).to.eql([...c].sort((a, b) => b - a)); });"],
+    }),
+    peticion('422 · mes inválido', 'GET', '/indicadores/tratamientos-top?mes=2026-13', { status: 422, code: 'VALIDACION' }),
+    peticion('200 · ingresos del día por método', 'GET', '/indicadores/ingresos-dia', {
+        auth: 'recepcion', status: 200,
+        tests: [datos, metodosCompletos, "pm.test('total = suma de los métodos', () => pm.expect(d.total).to.be.closeTo(d.porMetodo.reduce((s, m) => s + m.total, 0), 0.001));"],
+    }),
+    peticion('200 · RN-24: el 2026-11-20 no suma el cobro anulado CB-000005', 'GET', '/indicadores/ingresos-dia?fecha=2026-11-20', {
+        status: 200, tests: [datos, metodosCompletos, "pm.test('el pago del anulado no aparece', () => pm.expect(d.pagos).to.be.below(2));"],
+    }),
+    peticion('200 · HU-94 tratamientos activos (spec 007)', 'GET', '/tratamientos?estado=activo', {
+        auth: 'recepcion', status: 200,
+        tests: ["pm.test('solo activos y meta.total', () => { const b = pm.response.json(); pm.expect(b.data.every((t) => t.estado === 'ACTIVO')).to.eql(true); pm.expect(b.meta.total).to.be.a('number'); });"],
+    }),
+], 'RF-DES-01..04 · RN-24 · SC-002');
+
+const ix_hu95y96 = carpeta('HU-95 / HU-96 · Insumos y tablero mensual (administrador)', [
+    peticion('200 · insumos de la semana y alerta (umbral = mayor entre 5 y el mínimo)', 'GET', '/indicadores/insumos', {
+        status: 200,
+        tests: [datos, "pm.test('cada alerta está bajo su umbral', () => pm.expect(d.enAlerta.every((i) => i.existencia < i.umbral && i.umbral >= 5)).to.eql(true));"],
+    }),
+    peticion('200 · tablero del mes', 'GET', '/indicadores/mensual', {
+        status: 200,
+        tests: [datos, metodosCompletos.replace('d.porMetodo', 'd.pagosTotales.porMetodo'),
+            "pm.test('series para los gráficos', () => { pm.expect(d.ganancias).to.have.property('facturadoNeto'); pm.expect(d.pagosPorEspecialista).to.be.an('array'); pm.expect(d.tratamientosTop).to.be.an('array'); pm.expect(d.insumos).to.be.an('array'); });"],
+    }),
+    peticion('200 · FR-007: mes sin datos', 'GET', '/indicadores/mensual?mes=2025-01', {
+        status: 200, tests: [datos, "pm.test('sinDatos', () => { pm.expect(d.sinDatos).to.eql(true); pm.expect(d.mensaje).to.eql('Sin datos para el periodo'); });"],
+    }),
+    peticion('422 · mes inválido', 'GET', '/indicadores/mensual?mes=noviembre', { status: 422, code: 'VALIDACION' }),
+], 'RF-DES-05..07');
+
+const carpetaIndicadores = carpeta('012 - Tablero de indicadores', [ix_seguridad, ix_hu91a94, ix_hu95y96],
+    'Spec 012 · HU-91..HU-96 · contrato: specs/012-tablero-indicadores/contracts/indicadores.api.md. Solo lectura; ' +
+    'los montos exactos con la semilla se verifican en Jest (indicadores.api.test.js).');
+
 // ------------------------------------------------------------------ scripts de colección
 const firmarJwt = [
     '// Firma JWT HS256 con jwtSecret (el mismo JWT_SECRET de BACKEND/.env). Nunca guarde tokens ni el secreto en el repositorio.',
@@ -1283,6 +1341,7 @@ const coleccion = {
         carpetaCitas,
         carpetaCobros,
         carpetaInsumos,
+        carpetaIndicadores,
     ],
 };
 
