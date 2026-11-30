@@ -94,6 +94,8 @@ SELECT 2, `id_permiso` FROM `PERMISO` WHERE `nombre` IN (
   'cobros.ver', 'cobros.crear',
   'pacientes.ver', 'pacientes.crear', 'pacientes.editar', 'pacientes.cambiar_estado',
   'horarios.ver', 'horarios.crear',
+  -- Spec 005 (HU-33): la recepción ajusta e inactiva franjas de horario.
+  'horarios.editar', 'horarios.cambiar_estado',
   -- Spec 002 (HU-12 a HU-16): el Recepcionista consulta, edita y cambia el estado de usuarios.
   'usuarios.ver', 'usuarios.editar', 'usuarios.cambiar_estado',
   -- Spec 008 (HU-60, HU-63): la recepción edita citas y sus tratamientos.
@@ -187,6 +189,21 @@ INSERT INTO `HORARIO` (`id_horario`, `id_especialista`, `dia_semana`, `hora_inic
 -- Novedad vigente: el viernes 2026-12-04 Roberto solo atiende de 08:00 a 11:00.
 INSERT INTO `NOVEDAD` (`id_novedad`, `id_especialista`, `fecha`, `hora_entrada`, `hora_salida`, `motivo`, `estado`) VALUES
 (1, 1, '2026-12-04', '08:00', '11:00', 'Capacitación en la tarde', 'VIGENTE');
+
+-- Spec 005: novedades pasadas (TERMINADA y CANCELADA, no cambian la agenda) y asistencia de Roberto en la
+-- semana del 23 al 27 de noviembre de 2026 (una llegada con 20 minutos de retraso y sin registro el viernes).
+INSERT INTO `NOVEDAD` (`id_novedad`, `id_especialista`, `fecha`, `hora_entrada`, `hora_salida`, `motivo`, `estado`) VALUES
+(2, 1, '2026-11-13', '13:00', '18:00', 'Cita médica personal en la mañana', 'TERMINADA'),
+(3, 1, '2026-11-06', '08:00', '12:00', 'Congreso de endodoncia (aplazado)',  'CANCELADA'),
+(4, 1, '2026-10-30', '10:00', '16:00', 'Diligencia bancaria',                'TERMINADA'),
+(5, 1, '2026-10-23', '08:00', '13:00', 'Capacitación en bioseguridad',       'TERMINADA');
+
+INSERT INTO `ASISTENCIA` (`id_asistencia`, `id_especialista`, `fecha`, `hora_llegada`, `hora_salida`, `minutos_retraso`, `observacion`, `id_registrado_por`) VALUES
+(1, 1, '2026-11-23', '07:55', '18:02', 0,  NULL,                  2),
+(2, 1, '2026-11-24', '08:20', '18:00', 20, 'Trancón en la vía',   2),
+(3, 1, '2026-11-25', '07:58', '17:55', 0,  NULL,                  3),
+(4, 1, '2026-11-26', '08:05', '18:10', 0,  NULL,                  2),
+(5, 1, '2026-11-20', '08:00', '18:00', 0,  NULL,                  2);
 
 -- Citas de demostración (pacientes 1 = Andrés y 2 = Carolina). Pendientes en diciembre de 2026 sin el
 -- festivo del 8; realizada y cancelada en noviembre. Ninguna usa el tratamiento 6.

@@ -1201,6 +1201,121 @@ const e_hu29y30 = carpeta('HU-29 / HU-30 · Estado y eliminación', [
 const carpetaEspecialistas = carpeta('004 - Especialistas', [e_hu24, e_hu25a27, e_hu31, e_hu28, e_hu29y30],
     'Spec 004 · HU-24..HU-31 · contrato: specs/004-especialistas/contracts/especialistas.api.md');
 
+// ------------------------------------------------------------------ 005 - Horarios, novedades y asistencia
+// Corre después de la 004. {{fechaNovedad}} = día hábil (lunes a viernes) a 35 días o más; {{fechaNovedad2}} = el siguiente.
+const fechasNovedades = [
+    '(() => {',
+    "const iso = (d) => d.toISOString().slice(0, 10);",
+    'const d = new Date(Date.now() - 5 * 3600 * 1000); d.setUTCDate(d.getUTCDate() + 35);',
+    'while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);',
+    "pm.collectionVariables.set('fechaNovedad', iso(d));",
+    'd.setUTCDate(d.getUTCDate() + 1); while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);',
+    "pm.collectionVariables.set('fechaNovedad2', iso(d));",
+    '})();',
+];
+const NOVEDAD_ROBERTO = (extra = {}) => ({ idEspecialista: 1, fecha: '{{fechaNovedad}}', horaEntrada: '13:00', horaSalida: '18:00', motivo: 'Capacitación en la mañana', ...extra });
+
+const h_hu32y33 = carpeta('HU-32 / HU-33 · Horario semanal', [
+    peticion('201 · franja del domingo de Roberto', 'POST', '/horarios', {
+        body: { idEspecialista: 1, diaSemana: 7, horaInicio: '08:00', horaFin: '12:00', consultorio: 'Consultorio 2' }, status: 201,
+        tests: [datos, "pm.collectionVariables.set('idHorario', d.idHorario);", "pm.collectionVariables.set('updatedAtHorario', d.updatedAt);"],
+    }),
+    peticion('409 · se superpone (10:00–13:00)', 'POST', '/horarios', {
+        body: { idEspecialista: 1, diaSemana: 7, horaInicio: '10:00', horaFin: '13:00' }, status: 409, code: 'HORARIO_SUPERPUESTO',
+    }),
+    peticion('422 · fin igual al inicio y fuera de 06:00–21:00', 'POST', '/horarios', {
+        body: { idEspecialista: 1, diaSemana: 7, horaInicio: '05:00', horaFin: '05:00' }, status: 422, code: 'VALIDACION',
+    }),
+    peticion('403 · el especialista no configura horarios', 'POST', '/horarios', {
+        auth: 'especialista', body: { idEspecialista: 1, diaSemana: 7, horaInicio: '14:00', horaFin: '16:00' }, status: 403, code: 'SIN_PERMISO',
+    }),
+    peticion('200 · filtrar por especialista y día', 'GET', '/horarios?especialista=1&dia=1', {
+        auth: 'recepcion', status: 200, tests: ["pm.test('mañana y tarde del lunes', () => pm.expect(pm.response.json().meta.total).to.eql(2));"],
+    }),
+    peticion('200 · la recepción ajusta la hora de fin', 'PUT', '/horarios/{{idHorario}}', {
+        auth: 'recepcion', body: { diaSemana: 7, horaInicio: '08:00', horaFin: '11:00', consultorio: 'Consultorio 2', updatedAt: '{{updatedAtHorario}}' }, status: 200,
+        tests: ["pm.test('fin 11:00', () => pm.expect(pm.response.json().data.horaFin).to.eql('11:00'));"],
+    }),
+    peticion('409 · versión vieja', 'PUT', '/horarios/{{idHorario}}', {
+        body: { diaSemana: 7, horaInicio: '08:00', horaFin: '10:00', updatedAt: '{{updatedAtHorario}}' }, status: 409, code: 'DATOS_DESACTUALIZADOS',
+    }),
+    peticion('200 · inactivar (DELETE lógico)', 'DELETE', '/horarios/{{idHorario}}', {
+        status: 200, tests: ["pm.test('INACTIVO', () => pm.expect(pm.response.json().data.estado).to.eql('INACTIVO'));"],
+    }),
+    peticion('409 · ya está inactiva', 'PATCH', '/horarios/{{idHorario}}/estado', { body: { estado: 'INACTIVO' }, status: 409, code: 'MISMO_ESTADO' }),
+    peticion('200 · el especialista solo ve sus franjas', 'GET', '/horarios', {
+        auth: 'especialista', status: 200,
+        tests: ["pm.test('todas de Roberto', () => pm.expect(pm.response.json().data.every((h) => h.idEspecialista === 1)).to.eql(true));"],
+    }),
+    peticion('403 · el paciente no ve horarios', 'GET', '/horarios', { auth: 'paciente', status: 403, code: 'SIN_PERMISO' }),
+], 'RF-HOR-01..04 · RN-08. El 409 CITAS_AFECTADAS se prueba en Jest.');
+
+const h_hu34a40 = carpeta('HU-34..HU-40 · Novedades', [
+    peticion('201 · novedad PENDIENTE (entrada 13:00, salida 18:00)', 'POST', '/novedades', {
+        body: NOVEDAD_ROBERTO(), status: 201,
+        tests: [datos, "pm.test('pendiente', () => pm.expect(d.estado).to.eql('PENDIENTE'));", "pm.collectionVariables.set('idNovedad', d.idNovedad);", "pm.collectionVariables.set('updatedAtNovedad', d.updatedAt);"],
+    }),
+    peticion('200 · la agenda de ese día usa la novedad', 'GET', '/especialistas/1/disponibilidad?fecha={{fechaNovedad}}&tratamiento=1', {
+        auth: 'recepcion', status: 200,
+        tests: ["pm.test('sin horas de la mañana', () => pm.expect(JSON.stringify(pm.response.json().data)).to.not.include('\"09:00\"'));"],
+    }),
+    peticion('422 · jornada menor a 3 horas', 'POST', '/novedades', { body: NOVEDAD_ROBERTO({ fecha: '{{fechaNovedad2}}', horaSalida: '15:30' }), status: 422, code: 'VALIDACION' }),
+    peticion('409 · ya hay una activa ese día', 'POST', '/novedades', { body: NOVEDAD_ROBERTO(), status: 409, code: 'NOVEDAD_DUPLICADA' }),
+    peticion('200 · listar (activas primero)', 'GET', '/novedades', { status: 200 }),
+    peticion('200 · buscar por especialista, rango y estado', 'GET', '/novedades?especialista=1&desde={{fechaNovedad}}&hasta={{fechaNovedad}}&estado=pendiente', {
+        status: 200, tests: ["pm.test('una', () => pm.expect(pm.response.json().meta.total).to.eql(1));"],
+    }),
+    peticion('200 · mis novedades (Roberto)', 'GET', '/especialistas/me/novedades', { auth: 'especialista', status: 200 }),
+    peticion('403 · el administrador no tiene «mis novedades»', 'GET', '/especialistas/me/novedades', { status: 403, code: 'SIN_PERMISO' }),
+    peticion('200 · detalle con las citas del día', 'GET', '/novedades/{{idNovedad}}', {
+        status: 200, tests: ["pm.test('citasDelDia', () => pm.expect(pm.response.json().data.citasDelDia).to.be.an('array'));"],
+    }),
+    peticion('200 · editar la hora de salida', 'PUT', '/novedades/{{idNovedad}}', {
+        body: { ...NOVEDAD_ROBERTO({ horaSalida: '17:00' }), updatedAt: '{{updatedAtNovedad}}' }, status: 200,
+    }),
+    peticion('409 · editar una terminada', 'PUT', '/novedades/2', {
+        body: { ...NOVEDAD_ROBERTO({ fecha: '{{fechaNovedad2}}' }), updatedAt: '2026-11-01T00:00:00.000-05:00' }, status: 409, code: 'NOVEDAD_NO_EDITABLE',
+    }),
+    peticion('200 · pasar a VIGENTE', 'PATCH', '/novedades/{{idNovedad}}/estado', { body: { estado: 'VIGENTE' }, status: 200 }),
+    peticion('409 · volver a PENDIENTE', 'PATCH', '/novedades/{{idNovedad}}/estado', { body: { estado: 'PENDIENTE' }, status: 409, code: 'TRANSICION_INVALIDA' }),
+    peticion('409 · una vigente no se elimina (sugiere cancelar)', 'DELETE', '/novedades/{{idNovedad}}', { status: 409, code: 'NOVEDAD_NO_ELIMINABLE' }),
+    peticion('200 · terminarla', 'PATCH', '/novedades/{{idNovedad}}/estado', { body: { estado: 'TERMINADA' }, status: 200 }),
+    peticion('201 · otra novedad pendiente', 'POST', '/novedades', {
+        body: NOVEDAD_ROBERTO({ fecha: '{{fechaNovedad2}}', motivo: 'Registrada por error' }), status: 201,
+        tests: ["pm.collectionVariables.set('idNovedad2', pm.response.json().data.idNovedad);"],
+    }),
+    peticion('200 · eliminar la pendiente', 'DELETE', '/novedades/{{idNovedad2}}', {
+        status: 200, tests: ["pm.test('data = { eliminado: true }', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));"],
+    }),
+    peticion('403 · el especialista no registra novedades', 'POST', '/novedades', { auth: 'especialista', body: NOVEDAD_ROBERTO(), status: 403, code: 'SIN_PERMISO' }),
+], 'RF-HOR-05..14 · RN-09');
+
+const h_hu41 = carpeta('HU-41 · Asistencia', [
+    peticion('201 · la recepción registra la llegada de Roberto (hora del servidor)', 'POST', '/asistencias/llegada', {
+        auth: 'recepcion', body: { idEspecialista: 1, horaLlegada: '03:00' }, status: 201,
+        tests: [datos, "pm.test('hora del servidor', () => { pm.expect(d.horaLlegada).to.not.eql('03:00'); pm.expect(d.retraso).to.be.a('boolean'); });"],
+    }),
+    peticion('409 · Roberto ya tiene la llegada de hoy', 'POST', '/asistencias/llegada', { auth: 'especialista', body: {}, status: 409, code: 'LLEGADA_YA_REGISTRADA' }),
+    peticion('200 · salida con el tiempo trabajado', 'POST', '/asistencias/salida', {
+        auth: 'recepcion', body: { idEspecialista: 1 }, status: 200,
+        tests: ["pm.test('minutosTrabajados', () => pm.expect(pm.response.json().data.minutosTrabajados).to.be.at.least(0));"],
+    }),
+    peticion('409 · la salida no se repite', 'POST', '/asistencias/salida', { auth: 'recepcion', body: { idEspecialista: 1 }, status: 409, code: 'SALIDA_YA_REGISTRADA' }),
+    peticion('200 · resumen de la semana del 20 al 27 de noviembre de 2026', 'GET', '/asistencias?especialista=1&desde=2026-11-20&hasta=2026-11-27', {
+        status: 200,
+        tests: [datos, "pm.test('5 trabajados, 1 retraso, 1 inasistencia', () => pm.expect(d.resumen[0]).to.include({ diasTrabajados: 5, retrasos: 1, inasistencias: 1 }));"],
+    }),
+    peticion('422 · periodo mayor a 92 días', 'GET', '/asistencias?desde=2026-01-01&hasta=2026-11-27', { status: 422, code: 'VALIDACION' }),
+    peticion('403 · el paciente no registra asistencia', 'POST', '/asistencias/llegada', { auth: 'paciente', body: { idEspecialista: 1 }, status: 403, code: 'SIN_PERMISO' }),
+], 'RF-HOR-15, RF-HOR-16');
+
+const carpetaHorarios = {
+    ...carpeta('005 - Horarios y novedades', [h_hu32y33, h_hu34a40, h_hu41],
+        'Spec 005 · HU-32..HU-41 · contrato: specs/005-horarios-novedades/contracts/horarios-novedades.api.md. ' +
+        'Fechas dinámicas: {{fechaNovedad}} y {{fechaNovedad2}} (días hábiles a 35 días o más).'),
+    event: [{ listen: 'prerequest', script: { type: 'text/javascript', exec: fechasNovedades } }],
+};
+
 // ------------------------------------------------------------------ scripts de colección
 const firmarJwt = [
     '// Firma JWT HS256 con jwtSecret (el mismo JWT_SECRET de BACKEND/.env). Nunca guarde tokens ni el secreto en el repositorio.',
@@ -1283,6 +1398,13 @@ const coleccion = {
         { key: 'idEspecialista', value: '' },
         { key: 'updatedAtEspecialista', value: '' },
         { key: 'idUsuarioEspecialistaNueva', value: '' },
+        { key: 'idHorario', value: '' },
+        { key: 'updatedAtHorario', value: '' },
+        { key: 'fechaNovedad', value: '' },
+        { key: 'fechaNovedad2', value: '' },
+        { key: 'idNovedad', value: '' },
+        { key: 'updatedAtNovedad', value: '' },
+        { key: 'idNovedad2', value: '' },
     ],
     item: [
         carpeta('001 - Roles y Permisos', [seguridad, hu08catalogo, hu01, hu03y05, hu04, hu02, hu08y10, hu09, hu06, hu07],
@@ -1296,6 +1418,7 @@ const coleccion = {
         carpetaCitas,
         carpetaCobros,
         carpetaEspecialistas,
+        carpetaHorarios,
     ],
 };
 

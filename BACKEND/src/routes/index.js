@@ -43,4 +43,11 @@ router.use('/pacientes', require('./paciente-cobros.routes'));
 // Spec 004 · Especialistas. Después de especialista-citas (008): /me/citas y /:id/disponibilidad son de la 008.
 router.use('/especialistas', require('./especialista.routes'));
 
+// Spec 005 · Horarios, novedades y asistencia (configura el puerto `agenda` de la 008).
+const horario = require('./horario.routes');
+router.use('/horarios', horario.horarioRoutes);
+router.use('/novedades', horario.novedadRoutes);
+router.use('/asistencias', horario.asistenciaRoutes);
+router.use('/especialistas', horario.especialistaNovedadesRoutes);
+
 module.exports = router;
