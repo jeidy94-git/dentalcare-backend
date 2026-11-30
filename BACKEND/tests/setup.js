@@ -10,3 +10,8 @@ process.env.JWT_EXPIRES_IN = '1h';
 // Spec 003: el correo nunca sale en pruebas; los mensajes quedan en la bandeja en memoria.
 process.env.CORREO_MODO = 'consola';
 process.env.FRONTEND_URL = 'http://localhost:5500';
+// Spec 008: festivos sin red (cálculo local, determinista) y reintentos de recordatorio sin espera.
+process.env.FESTIVOS_MODO = 'local';
+process.env.FESTIVOS_EXCLUIR = '';
+process.env.FESTIVOS_INCLUIR = '';
+process.env.RECORDATORIO_ESPERA_MS = '0';

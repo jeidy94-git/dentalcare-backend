@@ -6,7 +6,6 @@ const request = require('supertest');
 
 const app = require('../../src/config/app');
 const db = require('../../src/config/database');
-const tratamientoService = require('../../src/services/tratamiento.service');
 const { recrearBaseDePruebas } = require('../helpers/baseDatos');
 const { USUARIOS, bearer } = require('../helpers/token');
 const { esperarContratoC3, esperarError } = require('../helpers/contrato');
@@ -87,6 +86,9 @@ describe('US5 · GET /tratamientos (HU-54)', () => {
     });
 
     test('HU-54 esc.2: sin tratamientos registrados -> 200 con data vacía y total 0', async () => {
+        // Desde la spec 008 las citas referencian tratamientos: se vacían primero.
+        await db.ejecutarConsulta('DELETE FROM CITA_TRATAMIENTO');
+        await db.ejecutarConsulta('DELETE FROM CITA');
         await db.ejecutarConsulta('DELETE FROM TRATAMIENTO');
         const res = await api.get('/tratamientos');
         expect(res.status).toBe(200);
@@ -188,8 +190,6 @@ describe('US6 · GET /tratamientos?q&precioMin&precioMax (HU-55)', () => {
 // ---------------------------------------------------------------- US4 · HU-53
 describe('US4 · DELETE /tratamientos/:id (HU-53)', () => {
     beforeAll(recrearBaseDePruebas);
-    afterEach(() => tratamientoService.usos.limpiar());
-
     test('HU-53 esc.1 / RN-13 / FR-005: un tratamiento nunca usado se elimina del catálogo', async () => {
         const res = await api.delete(`/tratamientos/${BLANQUEAMIENTO}`);
         expect(res.status).toBe(200);
@@ -198,11 +198,13 @@ describe('US4 · DELETE /tratamientos/:id (HU-53)', () => {
     });
 
     test('HU-53 esc.2 / RN-13: usado en citas o cobros -> 409 que ofrece desactivarlo, y no se borra', async () => {
-        // Simula el verificador que registrará la spec 008 (citas).
-        tratamientoService.usos.registrar('citas', async (id) => (id === 2 ? [{ idCita: 10 }, { idCita: 11 }] : []));
+        // Verificador real de la spec 008: el tratamiento 2 está en las citas semilla 1 y 6.
         const res = await api.delete('/tratamientos/2');
         esperarError(res, 409, 'TRATAMIENTO_EN_USO');
-        expect(res.body.error.details).toEqual({ sugerencia: 'desactivar', usos: [{ tipo: 'citas', cantidad: 2, detalle: [{ idCita: 10 }, { idCita: 11 }] }] });
+        expect(res.body.error.details.sugerencia).toBe('desactivar');
+        expect(res.body.error.details.usos).toEqual([
+            { tipo: 'citas', cantidad: 2, detalle: expect.arrayContaining([expect.objectContaining({ idCita: 1 }), expect.objectContaining({ idCita: 6 })]) },
+        ]);
         expect((await api.get('/tratamientos/2')).status).toBe(200);
     });
 

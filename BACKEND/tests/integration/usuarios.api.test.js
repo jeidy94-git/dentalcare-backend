@@ -10,6 +10,7 @@ const { recrearBaseDePruebas } = require('../helpers/baseDatos');
 const { USUARIOS, bearer } = require('../helpers/token');
 const { esperarContratoC3, esperarError } = require('../helpers/contrato');
 const { insertarUsuario } = require('../helpers/usuarios');
+const { proximoDiaHabil } = require('../helpers/fechas');
 
 const ADMIN = bearer(USUARIOS.ADMINISTRADOR);
 const RECEPCION = bearer(USUARIOS.RECEPCIONISTA);
@@ -260,21 +261,43 @@ describe('US5 · PUT /usuarios/:id (HU-15)', () => {
 
 // ---------------------------------------------------------------- US6 · HU-16
 describe('US6 · PATCH /usuarios/:id/estado (HU-16)', () => {
-    beforeAll(recrearBaseDePruebas);
-    const ROBERTO = bearer(USUARIOS.ESPECIALISTA);
+    // Desde la spec 008 Roberto (usuario 3) tiene citas futuras: estas pruebas usan otro especialista sin citas.
+    let idSinCitas;
+    let SIN_CITAS;
+    beforeAll(async () => {
+        await recrearBaseDePruebas();
+        idSinCitas = await insertarUsuario({ idRol: 3, correo: 'especialista.libre@dentalcare.com' });
+        SIN_CITAS = bearer(idSinCitas);
+    });
 
     test('HU-16 esc.1 / FR-008 / FR-009: inactivado no puede actuar en su siguiente petición', async () => {
-        expect((await api.get('/usuarios/me', ROBERTO)).status).toBe(200);
-        const res = await api.patch('/usuarios/3/estado', { estado: 'inactivo' }, RECEPCION);
+        expect((await api.get('/usuarios/me', SIN_CITAS)).status).toBe(200);
+        const res = await api.patch(`/usuarios/${idSinCitas}/estado`, { estado: 'inactivo' }, RECEPCION);
         expect(res.status).toBe(200);
         esperarContratoC3(res.body);
         expect(res.body.data.estado).toBe('INACTIVO');
-        esperarError(await api.get('/usuarios/me', ROBERTO), 401, 'SESION_INVALIDA');
+        esperarError(await api.get('/usuarios/me', SIN_CITAS), 401, 'SESION_INVALIDA');
     });
 
     test('HU-16 esc.2: al activarlo recupera el acceso', async () => {
-        expect((await api.patch('/usuarios/3/estado', { estado: 'ACTIVO' }, RECEPCION)).status).toBe(200);
-        expect((await api.get('/usuarios/me', ROBERTO)).status).toBe(200);
+        expect((await api.patch(`/usuarios/${idSinCitas}/estado`, { estado: 'ACTIVO' }, RECEPCION)).status).toBe(200);
+        expect((await api.get('/usuarios/me', SIN_CITAS)).status).toBe(200);
+    });
+
+    test('HU-16 esc.3 (con la spec 008): un especialista con citas futuras -> 409 CITAS_POR_REASIGNAR con la lista', async () => {
+        const fecha = proximoDiaHabil(3);
+        const r = await db.ejecutarConsulta(
+            "INSERT INTO CITA (id_paciente, id_especialista, fecha, hora_inicio, hora_fin, estado) VALUES (1, 1, ?, '09:00', '09:30', 'PENDIENTE')",
+            [fecha]
+        );
+        await db.ejecutarConsulta('INSERT INTO CITA_TRATAMIENTO (id_cita, id_tratamiento, precio) VALUES (?, 1, 50000)', [r.insertId]);
+
+        const res = await api.patch('/usuarios/3/estado', { estado: 'INACTIVO' }, RECEPCION);
+        esperarError(res, 409, 'CITAS_POR_REASIGNAR');
+        expect(res.body.error.details.citas).toEqual(
+            expect.arrayContaining([expect.objectContaining({ idCita: r.insertId, fecha, horaInicio: '09:00' })])
+        );
+        expect((await api.get('/usuarios/3')).body.data.estado).toBe('ACTIVO');
     });
 
     test('RN-27 / FR-014: inactivar al único administrador -> 409 ULTIMO_ADMINISTRADOR', async () => {
