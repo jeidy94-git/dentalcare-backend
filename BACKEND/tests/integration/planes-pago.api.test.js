@@ -109,6 +109,17 @@ describe('US9 · POST /cobros/:id/plan-pago y GET /planes-pago/:id (HU-86)', () 
         esperarError(await api.post('/cobros/3/plan-pago', planDelEjemplo, ESPECIALISTA), 403, 'SIN_PERMISO');
     });
 
+    test('RNF-SEG-07: crear el plan queda en la bitácora (CREAR_PLAN_PAGO) con el usuario y el resumen del plan', async () => {
+        const plan = await crearPlan();
+        const filas = await db.ejecutarConsulta(
+            "SELECT * FROM LOG_AUDITORIA WHERE accion = 'CREAR_PLAN_PAGO' AND entidad = 'PLAN_PAGO' AND id_entidad = ?",
+            [plan.idPlanPago]
+        );
+        expect(filas).toHaveLength(1);
+        expect(filas[0]).toMatchObject({ id_usuario: USUARIOS.RECEPCIONISTA });
+        expect(filas[0].detalle).toBe(`Cobro ${plan.cobro.idCobro}: inicial 400000, 4 cuotas MENSUAL`);
+    });
+
     test('dos planes simultáneos para el mismo cobro -> uno 201 y otro 409', async () => {
         const { idCobro } = await cobroDelEjemplo();
         const estados = (await Promise.all([
@@ -141,6 +152,24 @@ describe('US10 · POST /planes-pago/:id/abonos (HU-87, RN-21)', () => {
         const plan = (await api.get(`/planes-pago/${planA.idPlanPago}`)).body.data;
         expect(plan.cuotas[0]).toMatchObject({ estado: 'PAGADA', valorPagado: 500000, pendiente: 0 });
         expect((await request(app).get(res.body.data.comprobante).set(...RECEPCION)).status).toBe(200);
+    });
+
+    test('RNF-SEG-07: cada abono queda en la bitácora (REGISTRAR_ABONO) con el pago, el valor y el saldo', async () => {
+        const plan = await crearPlan();
+        const res = await abonar(plan, { metodo: 'EFECTIVO', valor: 300000 });
+        expect(res.status).toBe(201);
+        const filas = await db.ejecutarConsulta(
+            "SELECT * FROM LOG_AUDITORIA WHERE accion = 'REGISTRAR_ABONO' AND entidad = 'PAGO' AND id_entidad = ?",
+            [res.body.data.pago.idPago]
+        );
+        expect(filas).toHaveLength(1);
+        expect(filas[0]).toMatchObject({ id_usuario: USUARIOS.RECEPCIONISTA });
+        expect(filas[0].detalle).toBe(`Plan ${plan.idPlanPago}: abono 300000 EFECTIVO; saldo 1700000`);
+        // un abono rechazado no deja rastro en la bitácora
+        await abonar(plan, { metodo: 'EFECTIVO', valor: 99999999 });
+        expect(await db.ejecutarConsulta(
+            "SELECT id_log FROM LOG_AUDITORIA WHERE accion = 'REGISTRAR_ABONO' AND detalle LIKE ?", [`Plan ${plan.idPlanPago}:%`]
+        )).toHaveLength(1);
     });
 
     test('HU-87 esc.2 / RN-21: 700.000 cubre la cuota 1 y abona 200.000 a la cuota 2', async () => {
