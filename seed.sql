@@ -168,6 +168,14 @@ INSERT INTO `TRATAMIENTO` (`id_tratamiento`, `nombre`, `descripcion`, `precio`, 
 -- pruebas de la spec 002 inactivan o eliminan.
 INSERT INTO `ESPECIALISTA` (`id_especialista`, `id_usuario`, `estado`) VALUES (1, 3, 'ACTIVO');
 
+-- Spec 004: datos profesionales de Roberto. No se agregan especialistas con usuarios nuevos: las pruebas
+-- de la spec 002 cuentan los usuarios de la semilla (reporte HU-19) y eliminan a Sofía (usuario 4), que no
+-- puede quedar referenciada por ESPECIALISTA (research R-06 de la spec 004).
+UPDATE `ESPECIALISTA`
+   SET `tipo` = 'ODONTOLOGO', `especialidad` = 'Endodoncia', `registro_profesional` = 'RP-05-123456',
+       `fecha_nacimiento` = '1984-03-15', `fecha_contrato` = '2019-02-01', `color_agenda` = '#0F766E'
+ WHERE `id_especialista` = 1;
+
 -- Horario de Roberto: lunes a viernes de 08:00 a 12:00 y de 14:00 a 18:00.
 INSERT INTO `HORARIO` (`id_horario`, `id_especialista`, `dia_semana`, `hora_inicio`, `hora_fin`, `consultorio`, `estado`) VALUES
 ( 1, 1, 1, '08:00', '12:00', 'Consultorio 1', 'ACTIVO'), ( 2, 1, 1, '14:00', '18:00', 'Consultorio 1', 'ACTIVO'),

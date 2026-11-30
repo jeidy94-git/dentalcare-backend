@@ -1110,6 +1110,97 @@ const carpetaCobros = {
     event: [{ listen: 'prerequest', script: { type: 'text/javascript', exec: fechasCobros } }],
 };
 
+// ------------------------------------------------------------------ 004 - Especialistas
+// Corre después de la 010. Crea a Mariana, la edita, la inactiva y la elimina; Roberto (1) es de la semilla.
+const MARIANA = {
+    nombre: 'Mariana', apellido: 'Ospina', fechaNacimiento: '1991-08-14', fechaContrato: '2026-01-15', tipoDocumento: 'CC',
+    numeroDocumento: '1036888001', celular: '3106660001', correo: 'Mariana.Ospina@DentalCare.com', direccion: 'Calle 45 # 50-12',
+    ciudad: 'Rionegro', contrasena: 'Especialista2026*', tipo: 'ESPECIALISTA', especialidad: 'Ortodoncia', registroProfesional: 'RP-05-888001',
+};
+
+const e_hu24 = carpeta('HU-24 · Registrar un especialista', [
+    peticion('201 · registrar a Mariana (usuario con rol Especialista)', 'POST', '/especialistas', {
+        body: MARIANA, status: 201,
+        tests: [
+            datos,
+            "pm.test('activa, correo en minúsculas y color por defecto', () => { pm.expect(d.estado).to.eql('ACTIVO'); pm.expect(d.correo).to.eql('mariana.ospina@dentalcare.com'); pm.expect(d.colorAgenda).to.eql('#0F766E'); });",
+            sinContrasena,
+            "pm.collectionVariables.set('idEspecialista', d.idEspecialista);",
+            "pm.collectionVariables.set('updatedAtEspecialista', d.updatedAt);",
+        ],
+    }),
+    peticion('409 · documento y correo ya registrados', 'POST', '/especialistas', { body: MARIANA, status: 409, code: 'DUPLICADO' }),
+    peticion('422 · menor de edad y contrato a más de 30 días', 'POST', '/especialistas', {
+        body: { ...MARIANA, correo: 'otra@dentalcare.com', numeroDocumento: '1036888002', celular: '3106660002', fechaNacimiento: '2015-01-01', fechaContrato: '2099-01-01' },
+        status: 422, code: 'VALIDACION',
+        tests: ["pm.test('fechaNacimiento y fechaContrato', () => pm.expect(pm.response.json().error.details).to.include.keys('fechaNacimiento', 'fechaContrato'));"],
+    }),
+    peticion('422 · odontólogo sin registro profesional', 'POST', '/especialistas', {
+        body: { ...MARIANA, correo: 'otra@dentalcare.com', numeroDocumento: '1036888002', celular: '3106660002', tipo: 'ODONTOLOGO', registroProfesional: '' },
+        status: 422, code: 'VALIDACION',
+    }),
+    peticion('403 · el Recepcionista no registra', 'POST', '/especialistas', { auth: 'recepcion', body: MARIANA, status: 403, code: 'SIN_PERMISO' }),
+], 'RF-ESP-01, RF-ESP-02 · RN-07');
+
+const e_hu25a27 = carpeta('HU-25 / HU-26 / HU-27 · Listar, buscar y ver', [
+    peticion('200 · listado con acciones', 'GET', '/especialistas', {
+        status: 200,
+        tests: ["pm.test('Roberto y Mariana', () => pm.expect(pm.response.json().meta.total).to.eql(2));"],
+    }),
+    peticion('200 · buscar por documento', 'GET', '/especialistas?q=1036888001', {
+        status: 200, tests: ["pm.test('solo Mariana', () => pm.expect(pm.response.json().data.map((e) => e.nombre)).to.eql(['Mariana']));"],
+    }),
+    peticion('200 · filtrar por tipo sin coincidencias', 'GET', '/especialistas?tipo=higienista', {
+        status: 200, tests: ["pm.test('vacío', () => pm.expect(pm.response.json().data).to.eql([]));"],
+    }),
+    peticion('422 · tipo inválido', 'GET', '/especialistas?tipo=cirujano', { status: 422, code: 'VALIDACION' }),
+    peticion('200 · detalle de Roberto con horario y próximas citas', 'GET', '/especialistas/1', {
+        status: 200,
+        tests: [datos, "pm.test('10 franjas y próximas citas', () => { pm.expect(d.horario).to.have.lengthOf(10); pm.expect(d.proximasCitas).to.be.an('array'); });"],
+    }),
+    peticion('404 · no existe', 'GET', '/especialistas/999', { status: 404, code: 'ESPECIALISTA_NO_EXISTE' }),
+    peticion('403 · el Recepcionista no lista', 'GET', '/especialistas', { auth: 'recepcion', status: 403, code: 'SIN_PERMISO' }),
+], 'RF-ESP-03..05');
+
+const e_hu31 = carpeta('HU-31 · Mi información', [
+    peticion('200 · Roberto ve sus datos y su horario', 'GET', '/especialistas/me', {
+        auth: 'especialista', status: 200, tests: [datos, "pm.test('es Roberto', () => pm.expect(d.idEspecialista).to.eql(1));"],
+    }),
+    peticion('403 · el administrador no es especialista', 'GET', '/especialistas/me', { status: 403, code: 'SIN_PERMISO' }),
+], 'RF-ESP-10 · RNF-PRI-03');
+
+const e_hu28 = carpeta('HU-28 · Editar un especialista', [
+    peticion('200 · cambiar celular y especialidad', 'PUT', '/especialistas/{{idEspecialista}}', {
+        body: { ...MARIANA, contrasena: undefined, celular: '3106660009', especialidad: 'Periodoncia', updatedAt: '{{updatedAtEspecialista}}' },
+        status: 200,
+        tests: [datos, "pm.test('guardado', () => { pm.expect(d.celular).to.eql('3106660009'); pm.expect(d.especialidad).to.eql('Periodoncia'); });"],
+    }),
+    peticion('409 · versión vieja', 'PUT', '/especialistas/{{idEspecialista}}', {
+        body: { ...MARIANA, contrasena: undefined, updatedAt: '{{updatedAtEspecialista}}' }, status: 409, code: 'DATOS_DESACTUALIZADOS',
+    }),
+    peticion('422 · campos vacíos', 'PUT', '/especialistas/{{idEspecialista}}', { body: { nombre: '' }, status: 422, code: 'VALIDACION' }),
+], 'RF-ESP-06');
+
+const e_hu29y30 = carpeta('HU-29 / HU-30 · Estado y eliminación', [
+    peticion('409 · eliminar a una activa', 'DELETE', '/especialistas/{{idEspecialista}}', { status: 409, code: 'ESPECIALISTA_ACTIVO' }),
+    peticion('200 · inactivar a Mariana (sin citas)', 'PATCH', '/especialistas/{{idEspecialista}}/estado', {
+        body: { estado: 'INACTIVO' }, status: 200,
+        tests: [datos, "pm.test('inactiva y con acción eliminar', () => { pm.expect(d.estado).to.eql('INACTIVO'); pm.expect(d.acciones).to.include('eliminar'); });"],
+    }),
+    peticion('409 · ya está inactiva', 'PATCH', '/especialistas/{{idEspecialista}}/estado', { body: { estado: 'INACTIVO' }, status: 409, code: 'MISMO_ESTADO' }),
+    peticion('409 · su usuario no se borra desde /usuarios', 'DELETE', '/usuarios/{{idUsuarioEspecialistaNueva}}', {
+        status: 409, code: 'USUARIO_CON_PENDIENTES',
+        pre: ["pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}/especialistas/{{idEspecialista}}'), header: { Authorization: 'Bearer ' + pm.variables.get('tokenAdmin') } }, (e, r) => pm.collectionVariables.set('idUsuarioEspecialistaNueva', r.json().data.idUsuario));"],
+    }),
+    peticion('200 · eliminar a Mariana', 'DELETE', '/especialistas/{{idEspecialista}}', {
+        status: 200, tests: ["pm.test('data = { eliminado: true }', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));"],
+    }),
+    peticion('404 · ya no existe', 'GET', '/especialistas/{{idEspecialista}}', { status: 404, code: 'ESPECIALISTA_NO_EXISTE' }),
+], 'RF-ESP-07..09 · RN-07. El 409 CITAS_POR_REASIGNAR y ESPECIALISTA_CON_CITAS se prueban en Jest.');
+
+const carpetaEspecialistas = carpeta('004 - Especialistas', [e_hu24, e_hu25a27, e_hu31, e_hu28, e_hu29y30],
+    'Spec 004 · HU-24..HU-31 · contrato: specs/004-especialistas/contracts/especialistas.api.md');
+
 // ------------------------------------------------------------------ scripts de colección
 const firmarJwt = [
     '// Firma JWT HS256 con jwtSecret (el mismo JWT_SECRET de BACKEND/.env). Nunca guarde tokens ni el secreto en el repositorio.',
@@ -1189,6 +1280,9 @@ const coleccion = {
         { key: 'idCobroPlan2', value: '' },
         { key: 'idPlanPago', value: '' },
         { key: 'idPago', value: '' },
+        { key: 'idEspecialista', value: '' },
+        { key: 'updatedAtEspecialista', value: '' },
+        { key: 'idUsuarioEspecialistaNueva', value: '' },
     ],
     item: [
         carpeta('001 - Roles y Permisos', [seguridad, hu08catalogo, hu01, hu03y05, hu04, hu02, hu08y10, hu09, hu06, hu07],
@@ -1201,6 +1295,7 @@ const coleccion = {
             'Spec 007 · HU-50..HU-55 · contrato: specs/007-tratamientos/contracts/tratamientos.api.md'),
         carpetaCitas,
         carpetaCobros,
+        carpetaEspecialistas,
     ],
 };
 

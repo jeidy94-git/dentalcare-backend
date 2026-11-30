@@ -202,20 +202,32 @@ CREATE TABLE `TRATAMIENTO` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ============================================================================
--- PROPIEDAD DE LA SPEC 004 · Especialistas  (tabla MÍNIMA creada por la spec 008)
--- La 004 reemplaza esta sección con su definición completa CONSERVANDO estas columnas
--- (ver specs/008-citas/contracts/integracion-004-005-006.md). Los datos personales están en USUARIO.
+-- Spec 004 · Especialistas (RN-07)
+-- Amplía la tabla mínima que creó la spec 008 CONSERVANDO sus columnas (id_especialista, id_usuario,
+-- estado, timestamps; contrato specs/008-citas/contracts/integracion-004-005-006.md §1).
+-- Los datos personales y de contacto viven en USUARIO (decisión del PO en la spec 002): aquí solo los
+-- profesionales. Las columnas nuevas admiten NULL o tienen DEFAULT para que los INSERT mínimos de otras
+-- specs sigan siendo válidos; la obligatoriedad (p. ej. registro profesional del odontólogo) la valida el servicio.
 -- ============================================================================
 CREATE TABLE `ESPECIALISTA` (
-  `id_especialista` INT         NOT NULL AUTO_INCREMENT,
-  `id_usuario`      INT         NOT NULL,
-  `estado`          VARCHAR(20) NOT NULL DEFAULT 'ACTIVO',
-  `created_at`      DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  `updated_at`      DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `id_especialista`      INT         NOT NULL AUTO_INCREMENT,
+  `id_usuario`           INT         NOT NULL,
+  `tipo`                 VARCHAR(20) NOT NULL DEFAULT 'ODONTOLOGO',
+  `especialidad`         VARCHAR(60) NULL,
+  `registro_profesional` VARCHAR(20) NULL,
+  `fecha_nacimiento`     DATE        NULL,
+  `fecha_contrato`       DATE        NULL,
+  `color_agenda`         CHAR(7)     NULL,
+  `estado`               VARCHAR(20) NOT NULL DEFAULT 'ACTIVO',
+  `created_at`           DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at`           DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id_especialista`),
   UNIQUE KEY `uq_especialista_usuario` (`id_usuario`),
+  KEY `idx_especialista_estado_tipo` (`estado`, `tipo`),
   CONSTRAINT `fk_especialista_usuario` FOREIGN KEY (`id_usuario`) REFERENCES `USUARIO` (`id_usuario`) ON UPDATE CASCADE,
-  CONSTRAINT `chk_especialista_estado` CHECK (`estado` IN ('ACTIVO', 'INACTIVO'))
+  CONSTRAINT `chk_especialista_estado` CHECK (`estado` IN ('ACTIVO', 'INACTIVO')),
+  CONSTRAINT `chk_especialista_tipo` CHECK (`tipo` IN ('ODONTOLOGO', 'ESPECIALISTA', 'HIGIENISTA', 'AUXILIAR')),
+  CONSTRAINT `chk_especialista_color` CHECK (`color_agenda` IS NULL OR `color_agenda` REGEXP '^#[0-9A-Fa-f]{6}$')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ============================================================================
