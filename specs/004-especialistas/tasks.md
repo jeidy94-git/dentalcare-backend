@@ -37,7 +37,7 @@
 ## Fase 4: Cierre
 
 - [X] T030 Carpeta «004 - Especialistas» en el generador y regenerar la colección · `BACKEND/scripts/generar-postman.js`, `postman/`
-- [ ] T031 `npm test` completo (unitarias + integración) y `npm run test:postman` contra MySQL · Definición de Terminado
+- [X] T031 `npm test` completo (unitarias + integración) y `npm run test:postman` contra MySQL 8.0.46 · Definición de Terminado · 570/570 Jest, 272 peticiones Newman sin fallos (2026-11-29)
 - [ ] T032 Pull Request `feature/004-especialistas` → `develop`
 
 ## Cobertura FR → tareas
