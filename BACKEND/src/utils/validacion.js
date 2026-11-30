@@ -170,6 +170,27 @@ class Validador {
         return this;
     }
 
+    /**
+     * Valor monetario en COP (spec 007 · research R-02): número no negativo con hasta 2 decimales,
+     * dentro de [min, max]. Rechaza textos no numéricos, booleanos y notación exponencial ("1e3").
+     */
+    precio(campo, valor, { obligatorio = true, min = 0, max = 9999999999.99 } = {}) {
+        if (this.#vacio(valor)) {
+            if (obligatorio) this.#errores[campo] = 'Obligatorio';
+            return this;
+        }
+        const texto = String(valor).trim();
+        if ((typeof valor !== 'number' && typeof valor !== 'string') || !/^\d+(\.\d{1,2})?$/.test(texto)) {
+            this.#errores[campo] = 'Debe ser un valor numérico con máximo 2 decimales';
+            return this;
+        }
+        const n = Number(texto);
+        const formato = (v) => `$ ${v.toLocaleString('es-CO')}`;
+        if (n < min) this.#errores[campo] = `El valor mínimo es ${formato(min)}`;
+        else if (n > max) this.#errores[campo] = `El valor máximo es ${formato(max)}`;
+        return this;
+    }
+
     /** Agrega un error personalizado. */
     agregar(campo, mensaje) {
         this.#errores[campo] = mensaje;

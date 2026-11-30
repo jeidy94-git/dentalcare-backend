@@ -24,4 +24,7 @@ router.use('/auth', require('./auth.routes'));
 router.use('/usuarios', require('./usuario.routes'));
 router.use('/reportes', require('./reporte.routes'));
 
+// Spec 007 · Tratamientos
+router.use('/tratamientos', require('./tratamiento.routes'));
+
 module.exports = router;

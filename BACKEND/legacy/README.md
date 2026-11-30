@@ -9,7 +9,6 @@ Cada spec reescribe su parte en `src/` con las capas `routes → controllers →
 | `services/especialista.js`, `models/Especialista.js` | 004-especialistas |
 | `services/horario.js`, `services/novedadOperativa.js`, `models/Horario.js`, `models/NovedadOperativa.js` | 005-horarios-novedades |
 | `services/paciente.js`, `models/Paciente.js` | 006-pacientes |
-| `services/servicio.js`, `models/Servicio.js` | 007-tratamientos |
 | `services/cita.js`, `models/Cita.js` | 008-citas |
 | `services/historiaClinica.js`, `services/consulta.js`, `services/odontograma.js` y sus modelos (`HistoriaClinica`, `Consulta`, `ConsultaServicio`, `Odontograma`, `Diente`) | 009-historia-clinica |
 | `services/venta.js`, `services/metodoPago.js`, `models/Venta.js`, `models/PagoVenta.js`, `models/MetodoPago.js` | 010-cobros-pagos |
@@ -22,5 +21,6 @@ Cada spec reescribe su parte en `src/` con las capas `routes → controllers →
 | 001 | `services/rol.js`, `services/permiso.js`, `models/Rol.js`, `models/Permiso.js`, `models/RolPermiso.js` |
 | 002 | `services/usuario.js`, `services/personal.js`, `models/Usuario.js`, `models/Personal.js` (la tabla PERSONAL desaparece) |
 | 003 | `services/acceso.js`, `services/logAuditoria.js`, `models/PasswordReset.js` (ahora TOKEN_RECUPERACION), `models/LogAuditoria.js` |
+| 007 | `services/servicio.js`, `models/Servicio.js` (la tabla SERVICIO pasa a ser TRATAMIENTO) |
 
 Además, en la v2 los datos personales del personal estaban en PERSONAL y en el código usaban `email`/`password_hash`. Desde la spec 002 viven en USUARIO como `correo`/`contrasena_hash`.

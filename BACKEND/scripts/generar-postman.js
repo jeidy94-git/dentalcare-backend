@@ -517,6 +517,104 @@ const a_hu22 = carpeta('HU-22 · Cerrar sesión', [
     peticion('401 · logout sin token', 'POST', '/auth/logout', { auth: null, status: 401, code: 'TOKEN_REQUERIDO' }),
 ], 'RF-ACC-07 · RNF-SEG-03. Va al final: invalida todas las sesiones de ese usuario.');
 
+// ------------------------------------------------------------------ 007 - Tratamientos
+const RESINA = { nombre: 'Resina en una superficie', precio: 120000, descripcion: 'Resina fotocurable en una cara', duracionMin: 45 };
+const EDICION_RESINA = (extra) => ({ ...RESINA, updatedAt: '{{updatedAtTratamiento}}', ...extra });
+const nombresTratamientos = (esperados) =>
+    `pm.test('tratamientos: ${esperados.join(', ')}', () => pm.expect(pm.response.json().data.map(t => t.nombre)).to.eql(${JSON.stringify(esperados)}));`;
+
+const t_seguridad = carpeta('Seguridad (401 · 403)', [
+    peticion('401 · sin token', 'GET', '/tratamientos', { auth: null, status: 401, code: 'TOKEN_REQUERIDO' }),
+    peticion('403 · paciente sin tratamientos.ver', 'GET', '/tratamientos', { auth: 'paciente', status: 403, code: 'SIN_PERMISO' }),
+    peticion('403 · recepcionista sin tratamientos.crear', 'POST', '/tratamientos', { auth: 'recepcion', body: RESINA, status: 403, code: 'SIN_PERMISO' }),
+], 'Permisos por actor (research R-05): la recepción solo consulta.');
+
+const t_hu50 = carpeta('HU-50 · Crear un tratamiento', [
+    peticion('201 · «Resina en una superficie», $ 120.000, 45 min', 'POST', '/tratamientos', {
+        body: RESINA, status: 201,
+        tests: [
+            datos,
+            "pm.test('activo y con precio numérico', () => { pm.expect(d.estado).to.eql('ACTIVO'); pm.expect(d.precio).to.eql(120000); });",
+            "pm.collectionVariables.set('idTratamiento', d.idTratamiento);",
+            "pm.collectionVariables.set('updatedAtTratamiento', d.updatedAt);",
+        ],
+    }),
+    peticion('409 · nombre ya registrado (sin importar mayúsculas)', 'POST', '/tratamientos', {
+        body: { ...RESINA, nombre: 'RESINA EN UNA SUPERFICIE' }, status: 409, code: 'TRATAMIENTO_DUPLICADO',
+    }),
+    peticion('422 · precio menor a $ 1.000 (RN-12)', 'POST', '/tratamientos', {
+        body: { ...RESINA, nombre: 'Sellante', precio: 999 }, status: 422, code: 'VALIDACION',
+        tests: ["pm.test('señala el precio', () => pm.expect(pm.response.json().error.details).to.have.property('precio'));"],
+    }),
+    peticion('422 · duración fuera de 15–240 min', 'POST', '/tratamientos', {
+        body: { ...RESINA, nombre: 'Cirugía larga', duracionMin: 300 }, status: 422, code: 'VALIDACION',
+    }),
+], 'RF-TRT-01 · RF-TRT-02 · RN-12');
+
+const t_hu54y55 = carpeta('HU-54 / HU-55 · Listar y buscar', [
+    peticion('200 · listado (recepcionista)', 'GET', '/tratamientos', {
+        auth: 'recepcion', status: 200,
+        tests: ["pm.test('7 tratamientos paginados', () => pm.expect(pm.response.json().meta).to.eql({ page: 1, limit: 10, total: 7 }));"],
+    }),
+    peticion('200 · solo inactivos', 'GET', '/tratamientos?estado=inactivo', { status: 200, tests: [nombresTratamientos(['Blanqueamiento en consultorio'])] }),
+    peticion('200 · detalle para editar', 'GET', '/tratamientos/{{idTratamiento}}', {
+        auth: 'recepcion', status: 200,
+        tests: ["pm.test('datos actuales', () => pm.expect(pm.response.json().data.nombre).to.eql('Resina en una superficie'));"],
+    }),
+    peticion('200 · «resina» hasta $ 200.000', 'GET', '/tratamientos?q=resina&precioMax=200000', {
+        auth: 'recepcion', status: 200, tests: [nombresTratamientos(['Resina en una superficie', 'Resina estética'])],
+    }),
+    peticion('200 · rango sin resultados', 'GET', '/tratamientos?precioMin=2000000', {
+        status: 200,
+        tests: ["pm.test('data vacía y total 0', () => { const b = pm.response.json(); pm.expect(b.data).to.eql([]); pm.expect(b.meta.total).to.eql(0); });"],
+    }),
+    peticion('422 · precioMin mayor que precioMax', 'GET', '/tratamientos?precioMin=300000&precioMax=100000', { status: 422, code: 'VALIDACION' }),
+    peticion('404 · tratamiento inexistente', 'GET', '/tratamientos/999', { status: 404, code: 'TRATAMIENTO_NO_EXISTE' }),
+    peticion('422 · id no numérico', 'GET', '/tratamientos/abc', { status: 422, code: 'VALIDACION' }),
+], 'RF-TRT-06 · RF-TRT-07');
+
+const t_hu51 = carpeta('HU-51 · Editar un tratamiento', [
+    peticion('200 · nuevo precio con la versión leída', 'PUT', '/tratamientos/{{idTratamiento}}', {
+        body: EDICION_RESINA({ precio: 125000 }), status: 200,
+        tests: [
+            datos,
+            "pm.test('precio actualizado', () => pm.expect(d.precio).to.eql(125000));",
+            "pm.collectionVariables.set('updatedAtTratamientoViejo', pm.collectionVariables.get('updatedAtTratamiento'));",
+            "pm.collectionVariables.set('updatedAtTratamiento', d.updatedAt);",
+        ],
+    }),
+    peticion('409 · formulario desactualizado', 'PUT', '/tratamientos/{{idTratamiento}}', {
+        body: { ...RESINA, precio: 130000, updatedAt: '{{updatedAtTratamientoViejo}}' }, status: 409, code: 'DATOS_DESACTUALIZADOS',
+    }),
+    peticion('409 · nombre de otro tratamiento', 'PUT', '/tratamientos/{{idTratamiento}}', {
+        body: EDICION_RESINA({ nombre: 'Resina estética' }), status: 409, code: 'TRATAMIENTO_DUPLICADO',
+    }),
+    peticion('422 · precio menor a $ 1.000', 'PUT', '/tratamientos/{{idTratamiento}}', {
+        body: EDICION_RESINA({ precio: 500 }), status: 422, code: 'VALIDACION',
+    }),
+], 'RF-TRT-03 · RN-12');
+
+const t_hu52 = carpeta('HU-52 · Cambiar el estado', [
+    peticion('200 · desactivar', 'PATCH', '/tratamientos/{{idTratamiento}}/estado', {
+        body: { estado: 'inactivo' }, status: 200,
+        tests: ["pm.test('INACTIVO', () => pm.expect(pm.response.json().data.estado).to.eql('INACTIVO'));"],
+    }),
+    peticion('409 · mismo estado', 'PATCH', '/tratamientos/{{idTratamiento}}/estado', { body: { estado: 'INACTIVO' }, status: 409, code: 'MISMO_ESTADO' }),
+    peticion('200 · activar el blanqueamiento', 'PATCH', '/tratamientos/6/estado', {
+        body: { estado: 'ACTIVO' }, status: 200,
+        tests: ["pm.test('ACTIVO', () => pm.expect(pm.response.json().data.estado).to.eql('ACTIVO'));"],
+    }),
+], 'RF-TRT-04 · RN-12');
+
+const t_hu53 = carpeta('HU-53 · Eliminar un tratamiento', [
+    peticion('403 · recepcionista sin tratamientos.eliminar', 'DELETE', '/tratamientos/{{idTratamiento}}', { auth: 'recepcion', status: 403, code: 'SIN_PERMISO' }),
+    peticion('200 · eliminar uno nunca usado', 'DELETE', '/tratamientos/{{idTratamiento}}', {
+        status: 200,
+        tests: ["pm.test('data = { eliminado: true }', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));"],
+    }),
+    peticion('404 · ya no existe', 'DELETE', '/tratamientos/{{idTratamiento}}', { status: 404, code: 'TRATAMIENTO_NO_EXISTE' }),
+], 'RF-TRT-05 · RN-13. El 409 TRATAMIENTO_EN_USO necesita citas o cobros (specs 008/010); por ahora se prueba en Jest con un verificador simulado.');
+
 // ------------------------------------------------------------------ scripts de colección
 const firmarJwt = [
     '// Firma JWT HS256 con jwtSecret (el mismo JWT_SECRET de BACKEND/.env). Nunca guarde tokens ni el secreto en el repositorio.',
@@ -576,6 +674,9 @@ const coleccion = {
         { key: 'tokenLogin', value: '' },
         { key: 'tokenNuevo', value: '' },
         { key: 'idRegistrado', value: '' },
+        { key: 'idTratamiento', value: '' },
+        { key: 'updatedAtTratamiento', value: '' },
+        { key: 'updatedAtTratamientoViejo', value: '' },
     ],
     item: [
         carpeta('001 - Roles y Permisos', [seguridad, hu08catalogo, hu01, hu03y05, hu04, hu02, hu08y10, hu09, hu06, hu07],
@@ -584,6 +685,8 @@ const coleccion = {
             'Spec 002 · HU-11..HU-19 · contrato: specs/002-gestion-usuarios/contracts/usuarios.api.md'),
         carpeta('003 - Gestión de Acceso', [a_hu20, a_bloqueo, a_hu21, a_inactiva, a_hu23, a_hu22],
             'Spec 003 · HU-20..HU-23 · contrato: specs/003-gestion-acceso/contracts/acceso.api.md'),
+        carpeta('007 - Tratamientos', [t_seguridad, t_hu50, t_hu54y55, t_hu51, t_hu52, t_hu53],
+            'Spec 007 · HU-50..HU-55 · contrato: specs/007-tratamientos/contracts/tratamientos.api.md'),
     ],
 };
 

@@ -22,6 +22,7 @@ SET NAMES utf8mb4;
 -- Limpieza (orden inverso de dependencias)
 -- ----------------------------------------------------------------------------
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS `TRATAMIENTO`;
 DROP TABLE IF EXISTS `LOG_AUDITORIA`;
 DROP TABLE IF EXISTS `TOKEN_RECUPERACION`;
 DROP TABLE IF EXISTS `PACIENTE`;
@@ -165,11 +166,33 @@ CREATE TABLE `LOG_AUDITORIA` (
   CONSTRAINT `fk_log_usuario` FOREIGN KEY (`id_usuario`) REFERENCES `USUARIO` (`id_usuario`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- ============================================================================
+-- Spec 007 · Tratamientos (RN-12, RN-13)
+-- Catálogo de servicios odontológicos. Reemplaza SERVICIO de la v2 (sin codigo_servicio).
+-- Precio en COP; los tratamientos inactivos no se agendan ni se cobran (RN-12).
+-- CITA y VENTA (specs 008/010) lo referenciarán sin ON DELETE: uno usado no se borra (RN-13).
+-- ============================================================================
+CREATE TABLE `TRATAMIENTO` (
+  `id_tratamiento` INT               NOT NULL AUTO_INCREMENT,
+  `nombre`         VARCHAR(40)       NOT NULL,
+  `descripcion`    VARCHAR(120)      NULL,
+  `precio`         DECIMAL(12,2)     NOT NULL,
+  `duracion_min`   SMALLINT UNSIGNED NOT NULL DEFAULT 30,
+  `estado`         VARCHAR(20)       NOT NULL DEFAULT 'ACTIVO',
+  `created_at`     DATETIME(3)       NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at`     DATETIME(3)       NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id_tratamiento`),
+  UNIQUE KEY `uq_tratamiento_nombre` (`nombre`),
+  KEY `idx_tratamiento_estado_nombre` (`estado`, `nombre`),
+  CONSTRAINT `chk_tratamiento_precio` CHECK (`precio` >= 1000),
+  CONSTRAINT `chk_tratamiento_duracion` CHECK (`duracion_min` BETWEEN 15 AND 240),
+  CONSTRAINT `chk_tratamiento_estado` CHECK (`estado` IN ('ACTIVO', 'INACTIVO'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 -- (pendiente) Tablas de las siguientes specs, en orden de dependencias:
 -- 004-especialistas      ESPECIALISTA
 -- 005-horarios-novedades HORARIO, NOVEDAD_OPERATIVA
 -- 006-pacientes          PACIENTE (ampliación de la ficha mínima)
--- 007-tratamientos       SERVICIO
 -- 008-citas              CITA
 -- 009-historia-clinica   HISTORIA_CLINICA, CONSULTA, CONSULTA_SERVICIO, ODONTOGRAMA, DIENTE
 -- 010-cobros-pagos       VENTA, PAGO_VENTA, METODO_PAGO

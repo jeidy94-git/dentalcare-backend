@@ -95,7 +95,9 @@ SELECT 2, `id_permiso` FROM `PERMISO` WHERE `nombre` IN (
   'pacientes.ver', 'pacientes.crear', 'pacientes.editar', 'pacientes.cambiar_estado',
   'horarios.ver', 'horarios.crear',
   -- Spec 002 (HU-12 a HU-16): el Recepcionista consulta, edita y cambia el estado de usuarios.
-  'usuarios.ver', 'usuarios.editar', 'usuarios.cambiar_estado'
+  'usuarios.ver', 'usuarios.editar', 'usuarios.cambiar_estado',
+  -- Spec 007 (HU-54, HU-55): el Recepcionista consulta el catálogo de tratamientos.
+  'tratamientos.ver'
 );
 
 -- ESPECIALISTA
@@ -142,3 +144,16 @@ INSERT INTO `USUARIO` (`id_usuario`, `id_rol`, `nombre`, `apellido`, `correo`, `
 INSERT INTO `PACIENTE` (`id_paciente`, `id_usuario`, `autoriza_datos_sensibles`, `fecha_autorizacion`, `estado`) VALUES
 (1, 16, 1, '2026-09-11 17:40:31.000', 'ACTIVO'),
 (2, 17, 1, '2026-09-11 17:40:31.000', 'ACTIVO');
+
+-- ============================================================================
+-- Spec 007 · Tratamientos
+-- ============================================================================
+
+-- Los 5 servicios de la v2 (tabla SERVICIO) con duraciones de demostración, y uno inactivo (HU-52, HU-54).
+INSERT INTO `TRATAMIENTO` (`id_tratamiento`, `nombre`, `descripcion`, `precio`, `duracion_min`, `estado`) VALUES
+(1, 'Valoración general',            'Consulta inicial y diagnóstico',               50000.00,  30, 'ACTIVO'),
+(2, 'Limpieza dental profunda',      'Profilaxis y detartraje',                     120000.00,  45, 'ACTIVO'),
+(3, 'Resina estética',               'Obturación en resina fotocurable',             90000.00,  45, 'ACTIVO'),
+(4, 'Tratamiento de conducto',       'Endodoncia unirradicular',                    350000.00,  90, 'ACTIVO'),
+(5, 'Diseño de sonrisa',             'Carillas estéticas',                         1500000.00, 120, 'ACTIVO'),
+(6, 'Blanqueamiento en consultorio', 'Blanqueamiento dental con lámpara LED',       450000.00,  60, 'INACTIVO');

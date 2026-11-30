@@ -2,11 +2,35 @@
 
 **Feature Branch**: `007-tratamientos`  
 **Created**: 2026-11-21  
-**Status**: Draft  
+**Status**: Clarificada (2026-11-28)  
 **Proyecto**: Sistema de Gestión del Consultorio Odontológico (Centro Odontológico (Rionegro)) · **SRS**: `SRS-Centro_Odontologico-v2.0.md` §4.7 · **Historias**: HU-50 – HU-55  
 **Input**: "Mantiene el catálogo de tratamientos que ofrece el consultorio con su precio, descripción y duración estimada, base de las citas, los planes de tratamiento y los cobros. Actores: Administrador, Recepcionista."
 
 > Spec generada a partir del SRS v2.0 y de las historias de usuario del proyecto. Respeta la estructura de `spec-template.md` de spec-kit; los encabezados van en español con su equivalente en inglés. Antes de `/speckit.plan`, ejecute `/speckit.clarify` si hay marcas `[NEEDS CLARIFICATION]`.
+
+## Aclaraciones (Clarifications)
+
+### Sesión 2026-11-28 (Product Owner)
+
+- Q: ¿El catálogo se llama TRATAMIENTO, como en esta spec, o SERVICIO, como en la BD v2 (con `codigo_servicio`, `nombre_servicio` y `precio_base`)? → A: **TRATAMIENTO, como la spec.**
+  - Se descarta `codigo_servicio`, porque no está en la spec (constitución, principio I).
+  - Las specs 008, 009 y 010 referenciarán `id_tratamiento`.
+  - Los 5 servicios de la v2 pasan a la semilla con duraciones de demostración.
+- Decisiones derivadas (siguen precedentes aprobados; sin regla de negocio nueva):
+  - **Uso en citas y cobros (HU-53, RN-13)**: CITA y VENTA son de las specs 008 y 010 y aún no existen. Se usa el mismo **punto de extensión** de la spec 002: un registro de verificadores de uso que hoy no encuentra ninguno y en el que esas specs registran los suyos.
+    - Un tratamiento usado → 409 `TRATAMIENTO_EN_USO`, con `details.sugerencia = 'desactivar'` («ofrece desactivarlo»).
+    - Sin uso → eliminación física.
+  - **Solo activos (RN-12, SC-002)**: El servicio expone `exigirActivo(idTratamiento)` → 409 `TRATAMIENTO_INACTIVO`, para que citas y cobros lo usen al crear registros nuevos.
+  - **Permisos por actor**:
+    - Administrador: los 5 permisos `tratamientos.*`.
+    - Recepcionista: recibe `tratamientos.ver` (HU-54 y HU-55 lo nombran como actor). Crear, editar, cambiar estado y eliminar son solo del Administrador (HU-50 a HU-53).
+  - **Bloqueo optimista**: Se aplica a `PUT /tratamientos/:id` con `updated_at` y `updatedAt` obligatorio → 409 `DATOS_DESACTUALIZADOS`, por la regla transversal de la constitución («formularios abiertos más de 20 minutos deben recargarse»).
+  - **Precio**:
+    - Se guarda en COP como `DECIMAL(12,2)`: mínimo 1.000, máximo 9.999.999.999,99 y hasta 2 decimales.
+    - La API lo recibe y lo devuelve como número.
+  - **Búsqueda**: `q` busca por nombre (HU-55). `precioMin` ≤ `precioMax`; si no → 422.
+  - **Nombre**: Es único sin distinguir mayúsculas y se guarda tal como se escribe, sin espacios a los lados.
+  - **Caso límite del precio vigente**: Pertenece a la spec 010 (cobros), que decidirá entre el precio vigente o el pactado. Esta spec solo mantiene el precio actual.
 
 ## Escenarios de usuario y pruebas (User Scenarios & Testing) *(obligatorio)*
 
@@ -110,7 +134,7 @@ Aplican todos los principios de `constitution.md` y los RNF transversales del SR
 
 ### Entidades clave (Key Entities)
 
-- **Tratamiento**: Servicio odontológico. Atributos: id_tratamiento, nombre, descripcion, precio, duracion_min, estado.
+- **Tratamiento**: Servicio odontológico. Atributos: id_tratamiento, nombre, descripcion, precio, duracion_min, estado, created_at, updated_at. Reemplaza la tabla SERVICIO de la v2.
 
 ## Criterios de éxito (Success Criteria) *(obligatorio)*
 
