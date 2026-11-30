@@ -1273,6 +1273,359 @@ const carpetaPacientes = {
         'Crea sus propios pacientes; usa al paciente 1 (Andrés) para RN-11 y el portal. Fecha dinámica: {{fechaPacientes}}.'),
     event: [{ listen: 'prerequest', script: { type: 'text/javascript', exec: fechasPacientes } }],
 };
+// ------------------------------------------------------------------ 004 - Especialistas
+// Corre después de la 010. Crea a Mariana, la edita, la inactiva y la elimina; Roberto (1) es de la semilla.
+const MARIANA = {
+    nombre: 'Mariana', apellido: 'Ospina', fechaNacimiento: '1991-08-14', fechaContrato: '2026-01-15', tipoDocumento: 'CC',
+    numeroDocumento: '1036888001', celular: '3106660001', correo: 'Mariana.Ospina@DentalCare.com', direccion: 'Calle 45 # 50-12',
+    ciudad: 'Rionegro', contrasena: 'Especialista2026*', tipo: 'ESPECIALISTA', especialidad: 'Ortodoncia', registroProfesional: 'RP-05-888001',
+};
+
+const e_hu24 = carpeta('HU-24 · Registrar un especialista', [
+    peticion('201 · registrar a Mariana (usuario con rol Especialista)', 'POST', '/especialistas', {
+        body: MARIANA, status: 201,
+        tests: [
+            datos,
+            "pm.test('activa, correo en minúsculas y color por defecto', () => { pm.expect(d.estado).to.eql('ACTIVO'); pm.expect(d.correo).to.eql('mariana.ospina@dentalcare.com'); pm.expect(d.colorAgenda).to.eql('#0F766E'); });",
+            sinContrasena,
+            "pm.collectionVariables.set('idEspecialista', d.idEspecialista);",
+            "pm.collectionVariables.set('updatedAtEspecialista', d.updatedAt);",
+        ],
+    }),
+    peticion('409 · documento y correo ya registrados', 'POST', '/especialistas', { body: MARIANA, status: 409, code: 'DUPLICADO' }),
+    peticion('422 · menor de edad y contrato a más de 30 días', 'POST', '/especialistas', {
+        body: { ...MARIANA, correo: 'otra@dentalcare.com', numeroDocumento: '1036888002', celular: '3106660002', fechaNacimiento: '2015-01-01', fechaContrato: '2099-01-01' },
+        status: 422, code: 'VALIDACION',
+        tests: ["pm.test('fechaNacimiento y fechaContrato', () => pm.expect(pm.response.json().error.details).to.include.keys('fechaNacimiento', 'fechaContrato'));"],
+    }),
+    peticion('422 · odontólogo sin registro profesional', 'POST', '/especialistas', {
+        body: { ...MARIANA, correo: 'otra@dentalcare.com', numeroDocumento: '1036888002', celular: '3106660002', tipo: 'ODONTOLOGO', registroProfesional: '' },
+        status: 422, code: 'VALIDACION',
+    }),
+    peticion('403 · el Recepcionista no registra', 'POST', '/especialistas', { auth: 'recepcion', body: MARIANA, status: 403, code: 'SIN_PERMISO' }),
+], 'RF-ESP-01, RF-ESP-02 · RN-07');
+
+const e_hu25a27 = carpeta('HU-25 / HU-26 / HU-27 · Listar, buscar y ver', [
+    peticion('200 · listado con acciones', 'GET', '/especialistas', {
+        status: 200,
+        tests: ["pm.test('Roberto y Mariana', () => pm.expect(pm.response.json().meta.total).to.eql(2));"],
+    }),
+    peticion('200 · buscar por documento', 'GET', '/especialistas?q=1036888001', {
+        status: 200, tests: ["pm.test('solo Mariana', () => pm.expect(pm.response.json().data.map((e) => e.nombre)).to.eql(['Mariana']));"],
+    }),
+    peticion('200 · filtrar por tipo sin coincidencias', 'GET', '/especialistas?tipo=higienista', {
+        status: 200, tests: ["pm.test('vacío', () => pm.expect(pm.response.json().data).to.eql([]));"],
+    }),
+    peticion('422 · tipo inválido', 'GET', '/especialistas?tipo=cirujano', { status: 422, code: 'VALIDACION' }),
+    peticion('200 · detalle de Roberto con horario y próximas citas', 'GET', '/especialistas/1', {
+        status: 200,
+        tests: [datos, "pm.test('10 franjas y próximas citas', () => { pm.expect(d.horario).to.have.lengthOf(10); pm.expect(d.proximasCitas).to.be.an('array'); });"],
+    }),
+    peticion('404 · no existe', 'GET', '/especialistas/999', { status: 404, code: 'ESPECIALISTA_NO_EXISTE' }),
+    peticion('403 · el Recepcionista no lista', 'GET', '/especialistas', { auth: 'recepcion', status: 403, code: 'SIN_PERMISO' }),
+], 'RF-ESP-03..05');
+
+const e_hu31 = carpeta('HU-31 · Mi información', [
+    peticion('200 · Roberto ve sus datos y su horario', 'GET', '/especialistas/me', {
+        auth: 'especialista', status: 200, tests: [datos, "pm.test('es Roberto', () => pm.expect(d.idEspecialista).to.eql(1));"],
+    }),
+    peticion('403 · el administrador no es especialista', 'GET', '/especialistas/me', { status: 403, code: 'SIN_PERMISO' }),
+], 'RF-ESP-10 · RNF-PRI-03');
+
+const e_hu28 = carpeta('HU-28 · Editar un especialista', [
+    peticion('200 · cambiar celular y especialidad', 'PUT', '/especialistas/{{idEspecialista}}', {
+        body: { ...MARIANA, contrasena: undefined, celular: '3106660009', especialidad: 'Periodoncia', updatedAt: '{{updatedAtEspecialista}}' },
+        status: 200,
+        tests: [datos, "pm.test('guardado', () => { pm.expect(d.celular).to.eql('3106660009'); pm.expect(d.especialidad).to.eql('Periodoncia'); });"],
+    }),
+    peticion('409 · versión vieja', 'PUT', '/especialistas/{{idEspecialista}}', {
+        body: { ...MARIANA, contrasena: undefined, updatedAt: '{{updatedAtEspecialista}}' }, status: 409, code: 'DATOS_DESACTUALIZADOS',
+    }),
+    peticion('422 · campos vacíos', 'PUT', '/especialistas/{{idEspecialista}}', { body: { nombre: '' }, status: 422, code: 'VALIDACION' }),
+], 'RF-ESP-06');
+
+const e_hu29y30 = carpeta('HU-29 / HU-30 · Estado y eliminación', [
+    peticion('409 · eliminar a una activa', 'DELETE', '/especialistas/{{idEspecialista}}', { status: 409, code: 'ESPECIALISTA_ACTIVO' }),
+    peticion('200 · inactivar a Mariana (sin citas)', 'PATCH', '/especialistas/{{idEspecialista}}/estado', {
+        body: { estado: 'INACTIVO' }, status: 200,
+        tests: [datos, "pm.test('inactiva y con acción eliminar', () => { pm.expect(d.estado).to.eql('INACTIVO'); pm.expect(d.acciones).to.include('eliminar'); });"],
+    }),
+    peticion('409 · ya está inactiva', 'PATCH', '/especialistas/{{idEspecialista}}/estado', { body: { estado: 'INACTIVO' }, status: 409, code: 'MISMO_ESTADO' }),
+    peticion('409 · su usuario no se borra desde /usuarios', 'DELETE', '/usuarios/{{idUsuarioEspecialistaNueva}}', {
+        status: 409, code: 'USUARIO_CON_PENDIENTES',
+        pre: ["pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}/especialistas/{{idEspecialista}}'), header: { Authorization: 'Bearer ' + pm.variables.get('tokenAdmin') } }, (e, r) => pm.collectionVariables.set('idUsuarioEspecialistaNueva', r.json().data.idUsuario));"],
+    }),
+    peticion('200 · eliminar a Mariana', 'DELETE', '/especialistas/{{idEspecialista}}', {
+        status: 200, tests: ["pm.test('data = { eliminado: true }', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));"],
+    }),
+    peticion('404 · ya no existe', 'GET', '/especialistas/{{idEspecialista}}', { status: 404, code: 'ESPECIALISTA_NO_EXISTE' }),
+], 'RF-ESP-07..09 · RN-07. El 409 CITAS_POR_REASIGNAR y ESPECIALISTA_CON_CITAS se prueban en Jest.');
+
+const carpetaEspecialistas = carpeta('004 - Especialistas', [e_hu24, e_hu25a27, e_hu31, e_hu28, e_hu29y30],
+    'Spec 004 · HU-24..HU-31 · contrato: specs/004-especialistas/contracts/especialistas.api.md');
+
+// ------------------------------------------------------------------ 005 - Horarios, novedades y asistencia
+// Corre después de la 004. {{fechaNovedad}} = día hábil (lunes a viernes) a 35 días o más; {{fechaNovedad2}} = el siguiente.
+const fechasNovedades = [
+    '(() => {',
+    "const iso = (d) => d.toISOString().slice(0, 10);",
+    'const d = new Date(Date.now() - 5 * 3600 * 1000); d.setUTCDate(d.getUTCDate() + 35);',
+    'while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);',
+    "pm.collectionVariables.set('fechaNovedad', iso(d));",
+    'd.setUTCDate(d.getUTCDate() + 1); while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);',
+    "pm.collectionVariables.set('fechaNovedad2', iso(d));",
+    '})();',
+];
+const NOVEDAD_ROBERTO = (extra = {}) => ({ idEspecialista: 1, fecha: '{{fechaNovedad}}', horaEntrada: '13:00', horaSalida: '18:00', motivo: 'Capacitación en la mañana', ...extra });
+
+const h_hu32y33 = carpeta('HU-32 / HU-33 · Horario semanal', [
+    peticion('201 · franja del domingo de Roberto', 'POST', '/horarios', {
+        body: { idEspecialista: 1, diaSemana: 7, horaInicio: '08:00', horaFin: '12:00', consultorio: 'Consultorio 2' }, status: 201,
+        tests: [datos, "pm.collectionVariables.set('idHorario', d.idHorario);", "pm.collectionVariables.set('updatedAtHorario', d.updatedAt);"],
+    }),
+    peticion('409 · se superpone (10:00–13:00)', 'POST', '/horarios', {
+        body: { idEspecialista: 1, diaSemana: 7, horaInicio: '10:00', horaFin: '13:00' }, status: 409, code: 'HORARIO_SUPERPUESTO',
+    }),
+    peticion('422 · fin igual al inicio y fuera de 06:00–21:00', 'POST', '/horarios', {
+        body: { idEspecialista: 1, diaSemana: 7, horaInicio: '05:00', horaFin: '05:00' }, status: 422, code: 'VALIDACION',
+    }),
+    peticion('403 · el especialista no configura horarios', 'POST', '/horarios', {
+        auth: 'especialista', body: { idEspecialista: 1, diaSemana: 7, horaInicio: '14:00', horaFin: '16:00' }, status: 403, code: 'SIN_PERMISO',
+    }),
+    peticion('200 · filtrar por especialista y día', 'GET', '/horarios?especialista=1&dia=1', {
+        auth: 'recepcion', status: 200, tests: ["pm.test('mañana y tarde del lunes', () => pm.expect(pm.response.json().meta.total).to.eql(2));"],
+    }),
+    peticion('200 · la recepción ajusta la hora de fin', 'PUT', '/horarios/{{idHorario}}', {
+        auth: 'recepcion', body: { diaSemana: 7, horaInicio: '08:00', horaFin: '11:00', consultorio: 'Consultorio 2', updatedAt: '{{updatedAtHorario}}' }, status: 200,
+        tests: ["pm.test('fin 11:00', () => pm.expect(pm.response.json().data.horaFin).to.eql('11:00'));"],
+    }),
+    peticion('409 · versión vieja', 'PUT', '/horarios/{{idHorario}}', {
+        body: { diaSemana: 7, horaInicio: '08:00', horaFin: '10:00', updatedAt: '{{updatedAtHorario}}' }, status: 409, code: 'DATOS_DESACTUALIZADOS',
+    }),
+    peticion('200 · inactivar (DELETE lógico)', 'DELETE', '/horarios/{{idHorario}}', {
+        status: 200, tests: ["pm.test('INACTIVO', () => pm.expect(pm.response.json().data.estado).to.eql('INACTIVO'));"],
+    }),
+    peticion('409 · ya está inactiva', 'PATCH', '/horarios/{{idHorario}}/estado', { body: { estado: 'INACTIVO' }, status: 409, code: 'MISMO_ESTADO' }),
+    peticion('200 · el especialista solo ve sus franjas', 'GET', '/horarios', {
+        auth: 'especialista', status: 200,
+        tests: ["pm.test('todas de Roberto', () => pm.expect(pm.response.json().data.every((h) => h.idEspecialista === 1)).to.eql(true));"],
+    }),
+    peticion('403 · el paciente no ve horarios', 'GET', '/horarios', { auth: 'paciente', status: 403, code: 'SIN_PERMISO' }),
+], 'RF-HOR-01..04 · RN-08. El 409 CITAS_AFECTADAS se prueba en Jest.');
+
+const h_hu34a40 = carpeta('HU-34..HU-40 · Novedades', [
+    peticion('201 · novedad PENDIENTE (entrada 13:00, salida 18:00)', 'POST', '/novedades', {
+        body: NOVEDAD_ROBERTO(), status: 201,
+        tests: [datos, "pm.test('pendiente', () => pm.expect(d.estado).to.eql('PENDIENTE'));", "pm.collectionVariables.set('idNovedad', d.idNovedad);", "pm.collectionVariables.set('updatedAtNovedad', d.updatedAt);"],
+    }),
+    peticion('200 · la agenda de ese día usa la novedad', 'GET', '/especialistas/1/disponibilidad?fecha={{fechaNovedad}}&tratamiento=1', {
+        auth: 'recepcion', status: 200,
+        tests: ["pm.test('sin horas de la mañana', () => pm.expect(JSON.stringify(pm.response.json().data)).to.not.include('\"09:00\"'));"],
+    }),
+    peticion('422 · jornada menor a 3 horas', 'POST', '/novedades', { body: NOVEDAD_ROBERTO({ fecha: '{{fechaNovedad2}}', horaSalida: '15:30' }), status: 422, code: 'VALIDACION' }),
+    peticion('409 · ya hay una activa ese día', 'POST', '/novedades', { body: NOVEDAD_ROBERTO(), status: 409, code: 'NOVEDAD_DUPLICADA' }),
+    peticion('200 · listar (activas primero)', 'GET', '/novedades', { status: 200 }),
+    peticion('200 · buscar por especialista, rango y estado', 'GET', '/novedades?especialista=1&desde={{fechaNovedad}}&hasta={{fechaNovedad}}&estado=pendiente', {
+        status: 200, tests: ["pm.test('una', () => pm.expect(pm.response.json().meta.total).to.eql(1));"],
+    }),
+    peticion('200 · mis novedades (Roberto)', 'GET', '/especialistas/me/novedades', { auth: 'especialista', status: 200 }),
+    peticion('403 · el administrador no tiene «mis novedades»', 'GET', '/especialistas/me/novedades', { status: 403, code: 'SIN_PERMISO' }),
+    peticion('200 · detalle con las citas del día', 'GET', '/novedades/{{idNovedad}}', {
+        status: 200, tests: ["pm.test('citasDelDia', () => pm.expect(pm.response.json().data.citasDelDia).to.be.an('array'));"],
+    }),
+    peticion('200 · editar la hora de salida', 'PUT', '/novedades/{{idNovedad}}', {
+        body: { ...NOVEDAD_ROBERTO({ horaSalida: '17:00' }), updatedAt: '{{updatedAtNovedad}}' }, status: 200,
+    }),
+    peticion('409 · editar una terminada', 'PUT', '/novedades/2', {
+        body: { ...NOVEDAD_ROBERTO({ fecha: '{{fechaNovedad2}}' }), updatedAt: '2026-11-01T00:00:00.000-05:00' }, status: 409, code: 'NOVEDAD_NO_EDITABLE',
+    }),
+    peticion('200 · pasar a VIGENTE', 'PATCH', '/novedades/{{idNovedad}}/estado', { body: { estado: 'VIGENTE' }, status: 200 }),
+    peticion('409 · volver a PENDIENTE', 'PATCH', '/novedades/{{idNovedad}}/estado', { body: { estado: 'PENDIENTE' }, status: 409, code: 'TRANSICION_INVALIDA' }),
+    peticion('409 · una vigente no se elimina (sugiere cancelar)', 'DELETE', '/novedades/{{idNovedad}}', { status: 409, code: 'NOVEDAD_NO_ELIMINABLE' }),
+    peticion('200 · terminarla', 'PATCH', '/novedades/{{idNovedad}}/estado', { body: { estado: 'TERMINADA' }, status: 200 }),
+    peticion('201 · otra novedad pendiente', 'POST', '/novedades', {
+        body: NOVEDAD_ROBERTO({ fecha: '{{fechaNovedad2}}', motivo: 'Registrada por error' }), status: 201,
+        tests: ["pm.collectionVariables.set('idNovedad2', pm.response.json().data.idNovedad);"],
+    }),
+    peticion('200 · eliminar la pendiente', 'DELETE', '/novedades/{{idNovedad2}}', {
+        status: 200, tests: ["pm.test('data = { eliminado: true }', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));"],
+    }),
+    peticion('403 · el especialista no registra novedades', 'POST', '/novedades', { auth: 'especialista', body: NOVEDAD_ROBERTO(), status: 403, code: 'SIN_PERMISO' }),
+], 'RF-HOR-05..14 · RN-09');
+
+const h_hu41 = carpeta('HU-41 · Asistencia', [
+    peticion('201 · la recepción registra la llegada de Roberto (hora del servidor)', 'POST', '/asistencias/llegada', {
+        auth: 'recepcion', body: { idEspecialista: 1, horaLlegada: '03:00' }, status: 201,
+        tests: [datos, "pm.test('hora del servidor', () => { pm.expect(d.horaLlegada).to.not.eql('03:00'); pm.expect(d.retraso).to.be.a('boolean'); });"],
+    }),
+    peticion('409 · Roberto ya tiene la llegada de hoy', 'POST', '/asistencias/llegada', { auth: 'especialista', body: {}, status: 409, code: 'LLEGADA_YA_REGISTRADA' }),
+    peticion('200 · salida con el tiempo trabajado', 'POST', '/asistencias/salida', {
+        auth: 'recepcion', body: { idEspecialista: 1 }, status: 200,
+        tests: ["pm.test('minutosTrabajados', () => pm.expect(pm.response.json().data.minutosTrabajados).to.be.at.least(0));"],
+    }),
+    peticion('409 · la salida no se repite', 'POST', '/asistencias/salida', { auth: 'recepcion', body: { idEspecialista: 1 }, status: 409, code: 'SALIDA_YA_REGISTRADA' }),
+    peticion('200 · resumen de la semana del 20 al 27 de noviembre de 2026', 'GET', '/asistencias?especialista=1&desde=2026-11-20&hasta=2026-11-27', {
+        status: 200,
+        tests: [datos, "pm.test('5 trabajados, 1 retraso, 1 inasistencia', () => pm.expect(d.resumen[0]).to.include({ diasTrabajados: 5, retrasos: 1, inasistencias: 1 }));"],
+    }),
+    peticion('422 · periodo mayor a 92 días', 'GET', '/asistencias?desde=2026-01-01&hasta=2026-11-27', { status: 422, code: 'VALIDACION' }),
+    peticion('403 · el paciente no registra asistencia', 'POST', '/asistencias/llegada', { auth: 'paciente', body: { idEspecialista: 1 }, status: 403, code: 'SIN_PERMISO' }),
+], 'RF-HOR-15, RF-HOR-16');
+
+const carpetaHorarios = {
+    ...carpeta('005 - Horarios y novedades', [h_hu32y33, h_hu34a40, h_hu41],
+        'Spec 005 · HU-32..HU-41 · contrato: specs/005-horarios-novedades/contracts/horarios-novedades.api.md. ' +
+        'Fechas dinámicas: {{fechaNovedad}} y {{fechaNovedad2}} (días hábiles a 35 días o más).'),
+    event: [{ listen: 'prerequest', script: { type: 'text/javascript', exec: fechasNovedades } }],
+};
+
+// ------------------------------------------------------------------ 009 - Historia clínica
+// Corre después de la 005. Semilla: historias 1 (Andrés, sin alergias) y 2 (Carolina, penicilina y látex), abiertas
+// por Roberto; evolución 1 (cita 5) con su aclaración; odontograma de Andrés. {{idCita}} es la cita FUTURA que la
+// carpeta 008 dejó REALIZADA (sirve para probar CITA_FUTURA).
+const EVOLUCION_SIN_CITA = (extra = {}) => ({ motivoConsulta: 'Control posoperatorio', diagnostico: 'Evolución favorable', codigoCie10: 'K02.1', procedimiento: 'Revisión clínica', ...extra });
+
+/** Carga binaria de un archivo clínico (HU-74): el cuerpo es el contenido, no JSON. */
+function peticionArchivo(nombre, idHistoria, { contenido, tipoMime, query, auth = 'especialista', status, code, tests = [] }) {
+    const exec = [`pm.test('HTTP ${status}', () => pm.response.to.have.status(${status}));`];
+    exec.push(code
+        ? `pm.test('error.code = ${code}', () => pm.expect(pm.response.json().error.code).to.eql('${code}'));`
+        : "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));");
+    exec.push(...tests);
+    return {
+        name: nombre,
+        request: {
+            method: 'POST',
+            header: [{ key: 'Authorization', value: `Bearer ${TOKENS[auth]}` }, { key: 'Content-Type', value: tipoMime }],
+            url: `{{baseUrl}}/historias-clinicas/${idHistoria}/archivos?${query}`,
+            body: { mode: 'raw', raw: contenido },
+        },
+        event: [{ listen: 'test', script: { type: 'text/javascript', exec } }],
+    };
+}
+
+const hc_hu75 = carpeta('HU-75 · Consultar la historia (RN-17)', [
+    peticion('200 · Roberto (tratante) ve la historia de Andrés', 'GET', '/pacientes/1/historia-clinica', {
+        auth: 'especialista', status: 200,
+        tests: [datos, "pm.test('sin alertas, evolución con aclaración y odontograma', () => { pm.expect(d.alertas).to.eql([]); pm.expect(d.evoluciones[0].aclaraciones).to.have.lengthOf(1); pm.expect(d.odontograma.length).to.be.at.least(4); pm.expect(d.documento).to.eql('RESERVADO'); });"],
+    }),
+    peticion('200 · el Administrador ve la de Carolina con sus alergias', 'GET', '/historias-clinicas/2', {
+        status: 200,
+        tests: [datos, "pm.test('alertas de alergia', () => pm.expect(d.alertas.map((a) => a.descripcion)).to.eql(['Penicilina', 'látex']));", "pm.collectionVariables.set('updatedAtHistoria', d.updatedAt);"],
+    }),
+    peticion('200 · RNF-SAF-01: la alerta sale en el detalle de su cita', 'GET', '/citas/2', {
+        auth: 'recepcion', status: 200, tests: ["pm.test('alertas en la cita', () => pm.expect(pm.response.json().data.alertas).to.have.lengthOf(2));"],
+    }),
+    peticion('403 · la Recepcionista no ve historias clínicas', 'GET', '/historias-clinicas/1', { auth: 'recepcion', status: 403, code: 'SIN_PERMISO' }),
+    peticion('403 · el paciente tampoco', 'GET', '/historias-clinicas/1', { auth: 'paciente', status: 403, code: 'SIN_PERMISO' }),
+    peticion('404 · no existe', 'GET', '/historias-clinicas/999', { status: 404, code: 'HISTORIA_NO_EXISTE' }),
+    peticionPdf('200 · PDF con la marca «Documento reservado»', '/historias-clinicas/1/pdf', { auth: 'especialista', contiene: ['DOCUMENTO RESERVADO', 'EVOLUCIONES'] }),
+], 'RF-HCL-12..14 · RN-17 · RNF-PRI-02 · RNF-SEG-07 (cada acceso queda en LOG_AUDITORIA).');
+
+const hc_hu71 = carpeta('HU-71 · Historia y anamnesis', [
+    peticion('409 · Andrés ya tiene historia (lleva a la existente)', 'POST', '/pacientes/1/historia-clinica', {
+        auth: 'especialista', body: { antecedentesMedicos: 'x', antecedentesOdontologicos: 'y' }, status: 409, code: 'HISTORIA_YA_EXISTE',
+        tests: ["pm.test('details.idHistoria = 1', () => pm.expect(pm.response.json().error.details.idHistoria).to.eql(1));"],
+    }),
+    peticion('403 · la apertura la firma el especialista', 'POST', '/pacientes/2/historia-clinica', {
+        body: { antecedentesMedicos: 'x', antecedentesOdontologicos: 'y' }, status: 403, code: 'SIN_PERMISO',
+    }),
+    peticion('200 · Roberto actualiza la anamnesis de Carolina', 'PATCH', '/historias-clinicas/2/anamnesis', {
+        auth: 'especialista',
+        body: { antecedentesMedicos: 'Sin antecedentes de importancia', antecedentesOdontologicos: 'Sensibilidad al frío', alergias: 'Penicilina; látex; lidocaína', habitos: 'No fuma', updatedAt: '{{updatedAtHistoria}}' },
+        status: 200, tests: [datos, "pm.test('3 alertas y 2 versiones de la anamnesis', () => { pm.expect(d.alertas).to.have.lengthOf(3); pm.expect(d.actualizacionesAnamnesis).to.have.lengthOf(2); });"],
+    }),
+    peticion('409 · versión vieja', 'PATCH', '/historias-clinicas/2/anamnesis', {
+        auth: 'especialista', body: { antecedentesMedicos: 'x', antecedentesOdontologicos: 'y', updatedAt: '{{updatedAtHistoria}}' }, status: 409, code: 'DATOS_DESACTUALIZADOS',
+    }),
+    peticion('422 · antecedentes vacíos', 'PATCH', '/historias-clinicas/2/anamnesis', { auth: 'especialista', body: { updatedAt: '{{updatedAtHistoria}}' }, status: 422, code: 'VALIDACION' }),
+], 'RF-HCL-01..03');
+
+const hc_hu72y77 = carpeta('HU-72 / HU-77 · Evoluciones y consentimientos', [
+    peticion('201 · evolución sin cita (hora del servidor y firma de Roberto)', 'POST', '/historias-clinicas/1/evoluciones', {
+        auth: 'especialista', body: EVOLUCION_SIN_CITA(), status: 201,
+        tests: [datos, "pm.test('firmada por Roberto', () => pm.expect(d.especialista.idEspecialista).to.eql(1));", "pm.collectionVariables.set('idEvolucion', d.idEvolucion);"],
+    }),
+    peticion('409 · la cita aún no ocurre', 'POST', '/historias-clinicas/1/evoluciones', {
+        auth: 'especialista', body: EVOLUCION_SIN_CITA({ idCita: '{{idCita}}' }), status: 409, code: 'CITA_FUTURA',
+    }),
+    peticion('409 · una evolución no se modifica (sugiere aclaración)', 'PUT', '/evoluciones/1', {
+        auth: 'especialista', body: { diagnostico: 'Otro' }, status: 409, code: 'EVOLUCION_INMUTABLE',
+    }),
+    peticion('201 · aclaración vinculada', 'POST', '/evoluciones/{{idEvolucion}}/aclaraciones', {
+        auth: 'especialista', body: { texto: 'El paciente refiere menos sensibilidad que en la consulta anterior' }, status: 201,
+        tests: ["pm.test('vinculada', () => pm.expect(pm.response.json().data.esAclaracionDe).to.eql(Number(pm.collectionVariables.get('idEvolucion'))));"],
+    }),
+    peticion('403 · el Administrador no firma evoluciones', 'POST', '/historias-clinicas/1/evoluciones', { body: EVOLUCION_SIN_CITA(), status: 403, code: 'SIN_PERMISO' }),
+    peticion('409 · endodoncia sin consentimiento (RN-19)', 'POST', '/historias-clinicas/1/evoluciones', {
+        auth: 'especialista', body: EVOLUCION_SIN_CITA({ tratamientos: [4], procedimiento: 'Endodoncia de la 46' }), status: 409, code: 'CONSENTIMIENTO_REQUERIDO',
+    }),
+    peticion('201 · consentimiento informado aceptado', 'POST', '/historias-clinicas/1/consentimientos', {
+        auth: 'especialista', body: { idTratamiento: 4, textoVersion: 'v2026.1', aceptadoPor: 'Andrés Galvis (paciente)' }, status: 201,
+    }),
+    peticion('201 · ahora sí se registra la evolución', 'POST', '/historias-clinicas/1/evoluciones', {
+        auth: 'especialista', body: EVOLUCION_SIN_CITA({ tratamientos: [4], procedimiento: 'Endodoncia de la 46' }), status: 201,
+    }),
+], 'RF-HCL-04..06 · RF-HCL-17, 18 · RN-18, RN-19');
+
+const hc_hu73 = carpeta('HU-73 · Odontograma', [
+    peticion('200 · odontograma FDI con leyenda accesible', 'GET', '/historias-clinicas/1/odontograma', {
+        auth: 'especialista', status: 200,
+        tests: [datos, "pm.test('32 permanentes y leyenda', () => { pm.expect(d.piezas.filter((p) => p.tipo === 'PERMANENTE')).to.have.lengthOf(32); pm.expect(d.leyenda.CARIES).to.include.keys('color', 'simbolo', 'etiqueta'); });"],
+    }),
+    peticion('201 · corona en la 36 (reemplaza la obturación vigente)', 'POST', '/historias-clinicas/1/odontograma', {
+        auth: 'especialista', body: { pieza: 36, superficie: 'OCLUSAL', hallazgo: 'CORONA' }, status: 201,
+    }),
+    peticion('200 · historial de la 36', 'GET', '/historias-clinicas/1/odontograma/piezas/36', {
+        auth: 'especialista', status: 200,
+        tests: [datos, "pm.test('CORONA vigente; los anteriores en el historial', () => { pm.expect(d.historial.map((h) => h.hallazgo)).to.eql(['CORONA', 'OBTURADO', 'CARIES']); pm.expect(d.historial.filter((h) => h.vigente)).to.have.lengthOf(1); });"],
+    }),
+    peticion('422 · la pieza 19 no existe en FDI', 'POST', '/historias-clinicas/1/odontograma', {
+        auth: 'especialista', body: { pieza: 19, superficie: 'OCLUSAL', hallazgo: 'CARIES' }, status: 422, code: 'VALIDACION',
+    }),
+], 'RF-HCL-07..09');
+
+const hc_hu74 = carpeta('HU-74 · Radiografías e imágenes', [
+    peticionArchivo('201 · adjuntar un PDF escaneado', 1, {
+        contenido: '%PDF-1.4\n% consentimiento firmado escaneado', tipoMime: 'application/pdf', query: 'tipo=OTRO&descripcion=Consentimiento%20firmado', status: 201,
+        tests: [datos, "pm.test('sin ruta interna, con url', () => { pm.expect(d).to.not.have.property('rutaPrivada'); pm.expect(d.url).to.include('/archivos-clinicos/'); });", "pm.collectionVariables.set('idArchivo', d.idArchivo);"],
+    }),
+    peticionArchivo('422 · formato no permitido (GIF)', 1, { contenido: 'GIF89a', tipoMime: 'image/gif', query: 'tipo=FOTO', status: 422, code: 'VALIDACION' }),
+    peticionArchivo('422 · el contenido no es un PNG', 1, { contenido: 'no soy un png', tipoMime: 'image/png', query: 'tipo=FOTO', status: 422, code: 'VALIDACION' }),
+    peticionPdf('200 · el tratante descarga el archivo', '/archivos-clinicos/{{idArchivo}}', { auth: 'especialista' }),
+    peticion('403 · la Recepcionista no descarga archivos clínicos', 'GET', '/archivos-clinicos/{{idArchivo}}', { auth: 'recepcion', status: 403, code: 'SIN_PERMISO' }),
+], 'RF-HCL-10, 11 · RNF-PRI-04. El rechazo de más de 10 MB se prueba en Jest.');
+
+const hc_hu76 = carpeta('HU-76 · Plan de tratamiento', [
+    peticion('201 · endodoncia de la 36 y diseño de sonrisa: PROPUESTO con el total', 'POST', '/historias-clinicas/1/planes-tratamiento', {
+        auth: 'especialista', body: { tratamientos: [{ idTratamiento: 4, pieza: 36 }, { idTratamiento: 5 }] }, status: 201,
+        tests: [
+            datos,
+            "pm.test('total 1.850.000 y propuesto', () => { pm.expect(d.total).to.eql(1850000); pm.expect(d.estado).to.eql('PROPUESTO'); });",
+            "pm.collectionVariables.set('idPlan', d.idPlan);",
+            "pm.collectionVariables.set('idDetalle1', d.detalles[0].idDetalle);",
+            "pm.collectionVariables.set('idDetalle2', d.detalles[1].idDetalle);",
+        ],
+    }),
+    peticion('409 · un plan propuesto no avanza', 'PATCH', '/planes-tratamiento/{{idPlan}}/detalles/{{idDetalle1}}', {
+        auth: 'especialista', body: { realizado: true }, status: 409, code: 'PLAN_NO_EN_EJECUCION',
+    }),
+    peticion('200 · el paciente lo acepta', 'PATCH', '/planes-tratamiento/{{idPlan}}/estado', { auth: 'especialista', body: { estado: 'ACEPTADO' }, status: 200 }),
+    peticion('200 · endodoncia realizada: EN_CURSO al 50 %', 'PATCH', '/planes-tratamiento/{{idPlan}}/detalles/{{idDetalle1}}', {
+        auth: 'especialista', body: { realizado: true }, status: 200,
+        tests: [datos, "pm.test('en curso', () => { pm.expect(d.estado).to.eql('EN_CURSO'); pm.expect(d.avance.porcentaje).to.eql(50); });"],
+    }),
+    peticion('200 · el último ítem termina el plan', 'PATCH', '/planes-tratamiento/{{idPlan}}/detalles/{{idDetalle2}}', {
+        auth: 'especialista', body: { realizado: true }, status: 200,
+        tests: ["pm.test('terminado', () => pm.expect(pm.response.json().data.estado).to.eql('TERMINADO'));"],
+    }),
+    peticion('409 · un plan terminado no retrocede', 'PATCH', '/planes-tratamiento/{{idPlan}}/estado', {
+        auth: 'especialista', body: { estado: 'PROPUESTO' }, status: 409, code: 'TRANSICION_INVALIDA',
+    }),
+], 'RF-HCL-15, 16');
+
+const carpetaHistoria = carpeta('009 - Historia clínica', [hc_hu75, hc_hu71, hc_hu72y77, hc_hu73, hc_hu74, hc_hu76],
+    'Spec 009 · HU-71..HU-77 · contrato: specs/009-historia-clinica/contracts/historia-clinica.api.md');
 
 // ------------------------------------------------------------------ scripts de colección
 const firmarJwt = [
@@ -1357,6 +1710,22 @@ const coleccion = {
         { key: 'idPacienteNuevo', value: '' },
         { key: 'idPacienteMenor', value: '' },
         { key: 'idCitaPaciente006', value: '' },
+        { key: 'idEspecialista', value: '' },
+        { key: 'updatedAtEspecialista', value: '' },
+        { key: 'idUsuarioEspecialistaNueva', value: '' },
+        { key: 'idHorario', value: '' },
+        { key: 'updatedAtHorario', value: '' },
+        { key: 'fechaNovedad', value: '' },
+        { key: 'fechaNovedad2', value: '' },
+        { key: 'idNovedad', value: '' },
+        { key: 'updatedAtNovedad', value: '' },
+        { key: 'idNovedad2', value: '' },
+        { key: 'updatedAtHistoria', value: '' },
+        { key: 'idEvolucion', value: '' },
+        { key: 'idArchivo', value: '' },
+        { key: 'idPlan', value: '' },
+        { key: 'idDetalle1', value: '' },
+        { key: 'idDetalle2', value: '' },
     ],
     item: [
         carpeta('001 - Roles y Permisos', [seguridad, hu08catalogo, hu01, hu03y05, hu04, hu02, hu08y10, hu09, hu06, hu07],
@@ -1370,6 +1739,9 @@ const coleccion = {
         carpetaCitas,
         carpetaCobros,
         carpetaPacientes,
+        carpetaEspecialistas,
+        carpetaHorarios,
+        carpetaHistoria,
     ],
 };
 

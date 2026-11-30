@@ -94,6 +94,8 @@ SELECT 2, `id_permiso` FROM `PERMISO` WHERE `nombre` IN (
   'cobros.ver', 'cobros.crear',
   'pacientes.ver', 'pacientes.crear', 'pacientes.editar', 'pacientes.cambiar_estado',
   'horarios.ver', 'horarios.crear',
+  -- Spec 005 (HU-33): la recepción ajusta e inactiva franjas de horario.
+  'horarios.editar', 'horarios.cambiar_estado',
   -- Spec 002 (HU-12 a HU-16): el Recepcionista consulta, edita y cambia el estado de usuarios.
   'usuarios.ver', 'usuarios.editar', 'usuarios.cambiar_estado',
   -- Spec 008 (HU-60, HU-63): la recepción edita citas y sus tratamientos.
@@ -168,6 +170,14 @@ INSERT INTO `TRATAMIENTO` (`id_tratamiento`, `nombre`, `descripcion`, `precio`, 
 -- pruebas de la spec 002 inactivan o eliminan.
 INSERT INTO `ESPECIALISTA` (`id_especialista`, `id_usuario`, `estado`) VALUES (1, 3, 'ACTIVO');
 
+-- Spec 004: datos profesionales de Roberto. No se agregan especialistas con usuarios nuevos: las pruebas
+-- de la spec 002 cuentan los usuarios de la semilla (reporte HU-19) y eliminan a Sofía (usuario 4), que no
+-- puede quedar referenciada por ESPECIALISTA (research R-06 de la spec 004).
+UPDATE `ESPECIALISTA`
+   SET `tipo` = 'ODONTOLOGO', `especialidad` = 'Endodoncia', `registro_profesional` = 'RP-05-123456',
+       `fecha_nacimiento` = '1984-03-15', `fecha_contrato` = '2019-02-01', `color_agenda` = '#0F766E'
+ WHERE `id_especialista` = 1;
+
 -- Horario de Roberto: lunes a viernes de 08:00 a 12:00 y de 14:00 a 18:00.
 INSERT INTO `HORARIO` (`id_horario`, `id_especialista`, `dia_semana`, `hora_inicio`, `hora_fin`, `consultorio`, `estado`) VALUES
 ( 1, 1, 1, '08:00', '12:00', 'Consultorio 1', 'ACTIVO'), ( 2, 1, 1, '14:00', '18:00', 'Consultorio 1', 'ACTIVO'),
@@ -179,6 +189,21 @@ INSERT INTO `HORARIO` (`id_horario`, `id_especialista`, `dia_semana`, `hora_inic
 -- Novedad vigente: el viernes 2026-12-04 Roberto solo atiende de 08:00 a 11:00.
 INSERT INTO `NOVEDAD` (`id_novedad`, `id_especialista`, `fecha`, `hora_entrada`, `hora_salida`, `motivo`, `estado`) VALUES
 (1, 1, '2026-12-04', '08:00', '11:00', 'Capacitación en la tarde', 'VIGENTE');
+
+-- Spec 005: novedades pasadas (TERMINADA y CANCELADA, no cambian la agenda) y asistencia de Roberto en la
+-- semana del 23 al 27 de noviembre de 2026 (una llegada con 20 minutos de retraso y sin registro el viernes).
+INSERT INTO `NOVEDAD` (`id_novedad`, `id_especialista`, `fecha`, `hora_entrada`, `hora_salida`, `motivo`, `estado`) VALUES
+(2, 1, '2026-11-13', '13:00', '18:00', 'Cita médica personal en la mañana', 'TERMINADA'),
+(3, 1, '2026-11-06', '08:00', '12:00', 'Congreso de endodoncia (aplazado)',  'CANCELADA'),
+(4, 1, '2026-10-30', '10:00', '16:00', 'Diligencia bancaria',                'TERMINADA'),
+(5, 1, '2026-10-23', '08:00', '13:00', 'Capacitación en bioseguridad',       'TERMINADA');
+
+INSERT INTO `ASISTENCIA` (`id_asistencia`, `id_especialista`, `fecha`, `hora_llegada`, `hora_salida`, `minutos_retraso`, `observacion`, `id_registrado_por`) VALUES
+(1, 1, '2026-11-23', '07:55', '18:02', 0,  NULL,                  2),
+(2, 1, '2026-11-24', '08:20', '18:00', 20, 'Trancón en la vía',   2),
+(3, 1, '2026-11-25', '07:58', '17:55', 0,  NULL,                  3),
+(4, 1, '2026-11-26', '08:05', '18:10', 0,  NULL,                  2),
+(5, 1, '2026-11-20', '08:00', '18:00', 0,  NULL,                  2);
 
 -- Citas de demostración (pacientes 1 = Andrés y 2 = Carolina). Pendientes en diciembre de 2026 sin el
 -- festivo del 8; realizada y cancelada en noviembre. Ninguna usa el tratamiento 6.
@@ -241,3 +266,34 @@ INSERT INTO `PAGO` (`id_pago`, `id_cobro`, `concepto`, `metodo`, `valor`, `refer
 INSERT INTO `PAGO_CUOTA` (`id_pago`, `id_cuota`, `valor`) VALUES (5, 1, 500000.00);
 
 INSERT INTO `CONSECUTIVO` (`nombre`, `valor`) VALUES ('COBRO', 5);
+
+-- ============================================================================
+-- Spec 009 · Historia clínica
+-- ============================================================================
+
+-- Tratamientos que exigen consentimiento informado (HU-77, RN-19): endodoncia y diseño de sonrisa.
+UPDATE `TRATAMIENTO` SET `requiere_consentimiento` = 1 WHERE `id_tratamiento` IN (4, 5);
+
+-- Historias de Andrés (paciente 1, sin alergias: las pruebas de la 008 esperan alertas vacías en sus citas)
+-- y de Carolina (paciente 2, alérgica a la penicilina y al látex: demo de RNF-SAF-01). Las abrió Roberto.
+INSERT INTO `HISTORIA_CLINICA` (`id_historia`, `id_paciente`, `fecha_apertura`, `antecedentes_medicos`, `antecedentes_odontologicos`, `alergias`, `medicamentos`, `habitos`, `id_especialista_apertura`) VALUES
+(1, 1, '2026-11-20', 'Hipertensión arterial controlada', 'Ortodoncia en la adolescencia; última limpieza hace 2 años', NULL, 'Losartán 50 mg diario', 'Bruxismo nocturno; café 3 tazas al día', 1),
+(2, 2, '2026-11-23', 'Sin antecedentes de importancia', 'Sensibilidad dental al frío', 'Penicilina; látex', NULL, 'No fuma', 1);
+
+INSERT INTO `ANAMNESIS_REGISTRO` (`id_registro`, `id_historia`, `antecedentes_medicos`, `antecedentes_odontologicos`, `alergias`, `medicamentos`, `habitos`, `id_especialista`, `created_at`) VALUES
+(1, 1, 'Hipertensión arterial controlada', 'Ortodoncia en la adolescencia; última limpieza hace 2 años', NULL, 'Losartán 50 mg diario', 'Bruxismo nocturno; café 3 tazas al día', 1, '2026-11-20 09:05:00.000'),
+(2, 2, 'Sin antecedentes de importancia', 'Sensibilidad dental al frío', 'Penicilina; látex', NULL, 'No fuma', 1, '2026-11-23 15:05:00.000');
+
+-- Evolución de la cita 5 (valoración inicial, REALIZADA) con una aclaración posterior (RN-18).
+INSERT INTO `EVOLUCION` (`id_evolucion`, `id_historia`, `id_cita`, `id_especialista`, `fecha_hora`, `motivo_consulta`, `diagnostico`, `codigo_cie10`, `procedimiento`, `observaciones`, `es_aclaracion_de`) VALUES
+(1, 1, 5, 1, '2026-11-20 09:28:00.000', 'Valoración inicial y dolor en molar inferior izquierdo', 'Caries de dentina en la pieza 36', 'K02.1', 'Examen clínico, radiografía periapical y profilaxis', 'Se propone obturación de la 36', NULL),
+(2, 1, NULL, 1, '2026-11-20 10:15:00.000', 'Aclaración de la evolución 1', NULL, NULL, NULL, 'La caries compromete la superficie oclusal; no hay compromiso pulpar', 1);
+
+-- Odontograma de Andrés: la 36 pasó de caries a obturada (el registro anterior queda en el historial).
+INSERT INTO `ODONTOGRAMA_REGISTRO` (`id_registro`, `id_historia`, `pieza`, `superficie`, `hallazgo`, `fecha`, `id_especialista`, `vigente`) VALUES
+(1, 1, 36, 'OCLUSAL',  'CARIES',     '2026-11-20 09:20:00.000', 1, 0),
+(2, 1, 36, 'OCLUSAL',  'OBTURADO',   '2026-11-20 09:25:00.000', 1, 1),
+(3, 1, 18, 'COMPLETA', 'AUSENTE',    '2026-11-20 09:21:00.000', 1, 1),
+(4, 1, 46, 'COMPLETA', 'ENDODONCIA', '2026-11-20 09:22:00.000', 1, 1),
+(5, 1, 11, 'VESTIBULAR', 'FRACTURA', '2026-11-20 09:23:00.000', 1, 1),
+(6, 2, 26, 'OCLUSAL',  'SELLANTE',   '2026-11-23 15:10:00.000', 1, 1);
