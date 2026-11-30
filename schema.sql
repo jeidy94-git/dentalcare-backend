@@ -22,6 +22,8 @@ SET NAMES utf8mb4;
 -- Limpieza (orden inverso de dependencias)
 -- ----------------------------------------------------------------------------
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS `MOVIMIENTO_INSUMO`;    -- spec 011
+DROP TABLE IF EXISTS `INSUMO`;               -- spec 011
 DROP TABLE IF EXISTS `PACIENTE_ACUDIENTE`;   -- spec 006
 DROP TABLE IF EXISTS `PACIENTE_FICHA`;       -- spec 006
 DROP TABLE IF EXISTS `CONSENTIMIENTO`;
@@ -668,6 +670,59 @@ CREATE TABLE `CONSENTIMIENTO` (
 -- (pendiente) Tablas de las siguientes specs, en orden de dependencias:
 -- 006-pacientes          PACIENTE (ampliación de la ficha mínima)
 -- 009-historia-clinica   HISTORIA_CLINICA, CONSULTA, CONSULTA_SERVICIO, ODONTOGRAMA, DIENTE
+
+-- ============================================================================
+-- Spec 011 · Insumos (RN-23 · specs/011-insumos/data-model.md)
+-- Control básico de existencias. La existencia nunca queda negativa (CHECK + FOR UPDATE en el servicio).
+-- La existencia es la suma de las variaciones de sus movimientos (SC-001).
+-- ============================================================================
+
+CREATE TABLE `INSUMO` (
+  `id_insumo`    INT            NOT NULL AUTO_INCREMENT,
+  `nombre`       VARCHAR(60)    NOT NULL,
+  `unidad`       VARCHAR(20)    NOT NULL,
+  `existencia`   DECIMAL(10,2)  NOT NULL DEFAULT 0,
+  `stock_minimo` DECIMAL(10,2)  NOT NULL DEFAULT 5,
+  `estado`       VARCHAR(20)    NOT NULL DEFAULT 'ACTIVO',
+  `created_at`   DATETIME(3)    NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at`   DATETIME(3)    NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id_insumo`),
+  UNIQUE KEY `uq_insumo_nombre` (`nombre`),
+  KEY `idx_insumo_estado_nombre` (`estado`, `nombre`),
+  CONSTRAINT `chk_insumo_existencia` CHECK (`existencia` >= 0),               -- RN-23
+  CONSTRAINT `chk_insumo_stock_minimo` CHECK (`stock_minimo` >= 0),
+  CONSTRAINT `chk_insumo_estado` CHECK (`estado` IN ('ACTIVO', 'INACTIVO'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Entradas, consumos y ajustes. `variacion` lleva el signo (+ entrada, − consumo, ± ajuste); `cantidad` siempre > 0.
+-- id_cita sin ON DELETE: solo se asocian citas REALIZADAS, que la spec 008 no permite eliminar.
+CREATE TABLE `MOVIMIENTO_INSUMO` (
+  `id_movimiento`         INT            NOT NULL AUTO_INCREMENT,
+  `id_insumo`             INT            NOT NULL,
+  `tipo`                  VARCHAR(10)    NOT NULL,
+  `cantidad`              DECIMAL(10,2)  NOT NULL,
+  `variacion`             DECIMAL(10,2)  NOT NULL,
+  `existencia_resultante` DECIMAL(10,2)  NOT NULL,
+  `id_cita`               INT            NULL,
+  `observacion`           VARCHAR(200)   NULL,
+  `id_usuario`            INT            NULL,
+  `fecha`                 DATETIME(3)    NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id_movimiento`),
+  KEY `idx_movimiento_insumo_fecha` (`id_insumo`, `fecha`),
+  KEY `idx_movimiento_tipo_fecha` (`tipo`, `fecha`),
+  KEY `idx_movimiento_cita` (`id_cita`),
+  CONSTRAINT `fk_movimiento_insumo` FOREIGN KEY (`id_insumo`) REFERENCES `INSUMO` (`id_insumo`) ON UPDATE CASCADE,
+  CONSTRAINT `fk_movimiento_cita` FOREIGN KEY (`id_cita`) REFERENCES `CITA` (`id_cita`) ON UPDATE CASCADE,
+  CONSTRAINT `fk_movimiento_usuario` FOREIGN KEY (`id_usuario`) REFERENCES `USUARIO` (`id_usuario`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `chk_movimiento_tipo` CHECK (`tipo` IN ('ENTRADA', 'CONSUMO', 'AJUSTE')),
+  CONSTRAINT `chk_movimiento_cantidad` CHECK (`cantidad` > 0),
+  CONSTRAINT `chk_movimiento_variacion` CHECK (
+    (`tipo` = 'ENTRADA' AND `variacion` = `cantidad`) OR
+    (`tipo` = 'CONSUMO' AND `variacion` = -`cantidad`) OR
+    (`tipo` = 'AJUSTE'  AND ABS(`variacion`) = `cantidad`)),
+  CONSTRAINT `chk_movimiento_resultante` CHECK (`existencia_resultante` >= 0),
+  CONSTRAINT `chk_movimiento_ajuste_observacion` CHECK (`tipo` <> 'AJUSTE' OR `observacion` IS NOT NULL)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ============================================================================
 -- Spec 006 · Pacientes (RN-10, RN-11 · specs/006-pacientes/data-model.md)
