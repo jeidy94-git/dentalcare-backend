@@ -6,7 +6,6 @@ Cada spec reescribe su parte en `src/` con las capas `routes → controllers →
 
 | Archivo(s) | Lo reescribe la spec |
 |---|---|
-| `services/acceso.js`, `models/PasswordReset.js`, `services/logAuditoria.js`, `models/LogAuditoria.js` | 003-gestion-acceso |
 | `services/especialista.js`, `models/Especialista.js` | 004-especialistas |
 | `services/horario.js`, `services/novedadOperativa.js`, `models/Horario.js`, `models/NovedadOperativa.js` | 005-horarios-novedades |
 | `services/paciente.js`, `models/Paciente.js` | 006-pacientes |
@@ -22,5 +21,6 @@ Cada spec reescribe su parte en `src/` con las capas `routes → controllers →
 |---|---|
 | 001 | `services/rol.js`, `services/permiso.js`, `models/Rol.js`, `models/Permiso.js`, `models/RolPermiso.js` |
 | 002 | `services/usuario.js`, `services/personal.js`, `models/Usuario.js`, `models/Personal.js` (la tabla PERSONAL desaparece) |
+| 003 | `services/acceso.js`, `services/logAuditoria.js`, `models/PasswordReset.js` (ahora TOKEN_RECUPERACION), `models/LogAuditoria.js` |
 
 Además, en la v2 los datos personales del personal estaban en PERSONAL y en el código usaban `email`/`password_hash`. Desde la spec 002 viven en USUARIO como `correo`/`contrasena_hash`.

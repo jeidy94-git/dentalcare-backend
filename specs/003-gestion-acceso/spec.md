@@ -2,11 +2,47 @@
 
 **Feature Branch**: `003-gestion-acceso`  
 **Created**: 2026-11-21  
-**Status**: Draft  
+**Status**: Clarificada (2026-11-28)  
 **Proyecto**: Sistema de Gestión del Consultorio Odontológico (Centro Odontológico (Rionegro)) · **SRS**: `SRS-Centro_Odontologico-v2.0.md` §4.3 · **Historias**: HU-20 – HU-23  
 **Input**: "Controla el ingreso al sistema con correo y contraseña, el registro de pacientes y la recuperación de contraseña por correo. Actores: Administrador, Recepcionista, Especialista, Paciente."
 
 > Spec generada a partir del SRS v2.0 y de las historias de usuario del proyecto. Respeta la estructura de `spec-template.md` de spec-kit; los encabezados van en español con su equivalente en inglés. Antes de `/speckit.plan`, ejecute `/speckit.clarify` si hay marcas `[NEEDS CLARIFICATION]`.
+
+## Aclaraciones (Clarifications)
+
+### Sesión 2026-11-28 (Product Owner)
+
+- Q: ¿Qué crea el registro en línea (HU-21) si PACIENTE y las fichas de recepción son de la spec 006, y los datos personales viven en USUARIO desde la spec 002? → A: **PACIENTE mínima y el escenario 4 pasa a la spec 006.**
+  - En una sola transacción se crean el USUARIO (rol PACIENTE, con los datos personales) y una ficha PACIENTE mínima con `id_usuario`, `autoriza_datos_sensibles`, `fecha_autorizacion` y `estado`.
+  - La spec 006 amplía PACIENTE (EPS, fecha de nacimiento, contacto de emergencia…) e implementa el esc. 4 (vincular la cuenta a una ficha creada por la recepción), porque es la spec que crea esas fichas.
+- Q: ¿Cómo se invalida la sesión al cerrarla (HU-22)? → A: **Versión de sesión.**
+  - `USUARIO.version_sesion` viaja en el JWT (`ver`).
+  - Cerrar sesión y restablecer la contraseña la incrementan, así que todos los tokens anteriores de ese usuario dejan de servir (401 `SESION_CERRADA`) en todos sus dispositivos.
+  - No cuesta consultas extra, porque `autenticar` ya lee el usuario en cada petición.
+- Q: ¿Dónde se cuentan los intentos fallidos (FR-003) y qué código se responde? → A: **En LOG_AUDITORIA, con 429.**
+  - Cada intento de inicio de sesión queda en `LOG_AUDITORIA` (`LOGIN_OK` / `LOGIN_FALLIDO`, con el correo intentado).
+  - Con 5 fallos del mismo correo en los últimos 15 minutos, sin un ingreso exitoso posterior, el correo queda bloqueado 15 minutos → **429 `CUENTA_BLOQUEADA`** con la cabecera `Retry-After`.
+  - El bloqueo sobrevive a reinicios del servidor.
+- Q: ¿Cómo se envían los correos de recuperación (FR-008) y de confirmación (FR-010) si el SMTP no está definido (TBD-02)? → A: **Un servicio de correo con dos modos.**
+  - `CORREO_MODO=consola` (por defecto, desarrollo y pruebas): el correo se escribe en la consola y en una bandeja en memoria que leen las pruebas.
+  - `CORREO_MODO=smtp`: envía con nodemailer (dependencia opcional permitida por la constitución) usando `SMTP_*`.
+  - El token de recuperación **nunca** viaja en la respuesta HTTP.
+- Decisiones derivadas (sin regla de negocio nueva):
+  - **Política de contraseña única** (FR-005, FR-009): La misma de la spec 002 HU-11 (8–30 caracteres, al menos una mayúscula y un número), que cumple RN-06, para registro y restablecimiento.
+  - **Inicio de sesión** (HU-20):
+    - Correo inexistente o contraseña incorrecta → el mismo 401 `CREDENCIALES_INVALIDAS` («Correo o contraseña incorrectos»), para no revelar qué correos existen.
+    - Cuenta (o su rol) inactiva, con contraseña correcta → 403 `CUENTA_INACTIVA` con el mensaje del esc. 3.
+  - **Respuesta del login**: `{ token, expiraEn, usuario }`. `usuario` incluye `permisos[]` para que el frontend arme el menú (constitución V). El JWT solo lleva `sub` y `ver`, y vence en `JWT_EXPIRES_IN` (8 h, RNF-SEG-03).
+  - **Registro** (HU-21):
+    - Pide los datos personales de la spec 002, más `contrasena`, `confirmacion` y `autorizaDatosSensibles: true` (Ley 1581).
+    - Rechaza correo, documento **o celular** repetidos (RN-04 de la spec 002) → 409 `DUPLICADO`.
+    - No inicia sesión automáticamente: responde 201 «Registro exitoso».
+  - **Recuperación**:
+    - `POST /auth/recuperar` responde siempre el mismo 200 genérico, exista o no la cuenta y esté o no activa (caso límite).
+    - El token mide 32 bytes aleatorios y se guarda solo su hash SHA-256.
+    - Pedir un enlace nuevo anula los enlaces anteriores sin usar del mismo usuario.
+  - **Restablecimiento**: Si la confirmación no coincide → 422. El motivo del rechazo del enlace va en el código: 409 `ENLACE_INVALIDO`, `ENLACE_USADO` o `ENLACE_VENCIDO`.
+  - **Bitácora**: `LOG_AUDITORIA` registra `LOGIN_OK`, `LOGIN_FALLIDO`, `LOGOUT`, `REGISTRO_PACIENTE`, `SOLICITUD_RECUPERACION` y `CAMBIO_CONTRASENA`. Nunca guarda contraseñas ni tokens. Las consultas de la bitácora quedan para las specs que las pidan (p. ej. 009, RNF-SEG-07).
 
 ## Escenarios de usuario y pruebas (User Scenarios & Testing) *(obligatorio)*
 
@@ -38,7 +74,7 @@
 1. **Dado** nombre, apellido, tipo y número de documento, correo, celular, dirección, ciudad, contraseña válida y la autorización de datos sensibles, **cuando** me registro, **entonces** el sistema crea mi usuario con rol Paciente y mi ficha de paciente y muestra «Registro exitoso».
 2. **Dado** una contraseña de menos de 8 caracteres o sin mayúscula, **cuando** me registro, **entonces** el sistema lo rechaza indicando la regla.
 3. **Dado** un correo o documento ya registrado, **cuando** me registro, **entonces** el sistema responde 409.
-4. **Dado** que la recepción ya me había registrado como paciente con el mismo documento, **cuando** creo la cuenta, **entonces** se vincula a mi ficha existente.
+4. **Dado** que la recepción ya me había registrado como paciente con el mismo documento, **cuando** creo la cuenta, **entonces** se vincula a mi ficha existente. *(Se implementa en la spec 006-pacientes, que crea las fichas desde recepción; ver Aclaraciones.)*
 
 ### Historia 3 — Cerrar sesión (Prioridad: P1) · HU-22
 
@@ -70,6 +106,10 @@
 ### Casos límite (Edge Cases)
 
 - Recuperación pedida para una cuenta inactiva: el sistema responde el mensaje genérico y no envía enlace.
+- Recuperación pedida para un correo que no existe: el mismo mensaje genérico (no revela qué correos existen).
+- Se pide un segundo enlace: el primero deja de servir.
+- Tras restablecer la contraseña o cerrar sesión, los tokens anteriores del usuario dejan de servir (401).
+- El correo está bloqueado por intentos fallidos: 429 aunque la contraseña sea correcta, hasta que pasen los 15 minutos.
 
 ## Requerimientos (Requirements) *(obligatorio)*
 
@@ -96,7 +136,10 @@ Aplican todos los principios de `constitution.md` y los RNF transversales del SR
 
 ### Entidades clave (Key Entities)
 
-- **TokenRecuperacion**: Enlace de recuperación. Atributos: id_token, id_usuario, token_hash, expira_en, usado.
+- **TokenRecuperacion**: Enlace de recuperación. Atributos: id_token, id_usuario, token_hash, expira_en, usado_en, created_at.
+- **Paciente (mínima)**: Ficha del paciente creada al registrarse. Atributos: id_paciente, id_usuario, autoriza_datos_sensibles, fecha_autorizacion, estado, created_at, updated_at. La spec 006 la amplía.
+- **LogAuditoria**: Bitácora inalterable de eventos de acceso. Atributos: id_log, id_usuario, correo, accion, entidad, id_entidad, detalle, ip, created_at.
+- **Usuario** (spec 002) agrega `version_sesion` para invalidar sesiones.
 
 ## Criterios de éxito (Success Criteria) *(obligatorio)*
 

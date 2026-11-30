@@ -22,6 +22,9 @@ SET NAMES utf8mb4;
 -- Limpieza (orden inverso de dependencias)
 -- ----------------------------------------------------------------------------
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS `LOG_AUDITORIA`;
+DROP TABLE IF EXISTS `TOKEN_RECUPERACION`;
+DROP TABLE IF EXISTS `PACIENTE`;
 DROP TABLE IF EXISTS `USUARIO`;
 DROP TABLE IF EXISTS `ROL_PERMISO`;
 DROP TABLE IF EXISTS `PERMISO`;
@@ -92,6 +95,7 @@ CREATE TABLE `USUARIO` (
   `direccion`        VARCHAR(50)  NOT NULL,
   `ciudad`           VARCHAR(40)  NOT NULL,
   `contrasena_hash`  VARCHAR(255) NOT NULL,
+  `version_sesion`   INT UNSIGNED NOT NULL DEFAULT 0,   -- spec 003: viaja en el JWT (ver); sube al cerrar sesión o restablecer la contraseña
   `estado`           VARCHAR(20)  NOT NULL DEFAULT 'ACTIVO',
   `created_at`       DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updated_at`       DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
@@ -107,11 +111,64 @@ CREATE TABLE `USUARIO` (
   CONSTRAINT `chk_usuario_estado` CHECK (`estado` IN ('ACTIVO', 'INACTIVO'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- ============================================================================
+-- Spec 003 · Gestión de acceso (RN-06, RNF-SEG-02/03/05)
+-- ============================================================================
+
+-- Ficha mínima del paciente creada en el registro en línea (HU-21). La spec 006 la amplía
+-- (EPS, fecha de nacimiento, contacto de emergencia…). Sin ON DELETE: un usuario con ficha no se borra.
+CREATE TABLE `PACIENTE` (
+  `id_paciente`              INT         NOT NULL AUTO_INCREMENT,
+  `id_usuario`               INT         NOT NULL,
+  `autoriza_datos_sensibles` TINYINT(1)  NOT NULL,
+  `fecha_autorizacion`       DATETIME(3) NOT NULL,
+  `estado`                   VARCHAR(20) NOT NULL DEFAULT 'ACTIVO',
+  `created_at`               DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at`               DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id_paciente`),
+  UNIQUE KEY `uq_paciente_usuario` (`id_usuario`),
+  CONSTRAINT `fk_paciente_usuario` FOREIGN KEY (`id_usuario`) REFERENCES `USUARIO` (`id_usuario`) ON UPDATE CASCADE,
+  CONSTRAINT `chk_paciente_autoriza` CHECK (`autoriza_datos_sensibles` = 1),   -- Ley 1581 de 2012
+  CONSTRAINT `chk_paciente_estado` CHECK (`estado` IN ('ACTIVO', 'INACTIVO'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Enlaces de recuperación de contraseña (antes PASSWORD_RESET en la v2). Solo se guarda el hash
+-- SHA-256 del token; vale 1 hora y un solo uso (RN-06).
+CREATE TABLE `TOKEN_RECUPERACION` (
+  `id_token`   INT         NOT NULL AUTO_INCREMENT,
+  `id_usuario` INT         NOT NULL,
+  `token_hash` CHAR(64)    NOT NULL,
+  `expira_en`  DATETIME(3) NOT NULL,
+  `usado_en`   DATETIME(3) NULL,
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id_token`),
+  UNIQUE KEY `uq_token_hash` (`token_hash`),
+  KEY `idx_token_usuario` (`id_usuario`),
+  CONSTRAINT `fk_token_usuario` FOREIGN KEY (`id_usuario`) REFERENCES `USUARIO` (`id_usuario`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Bitácora inalterable (solo INSERT desde la aplicación). Nunca guarda contraseñas ni tokens.
+-- También cuenta los intentos fallidos de inicio de sesión para el bloqueo (RNF-SEG-05).
+CREATE TABLE `LOG_AUDITORIA` (
+  `id_log`     BIGINT       NOT NULL AUTO_INCREMENT,
+  `id_usuario` INT          NULL,
+  `correo`     VARCHAR(40)  NULL,
+  `accion`     VARCHAR(40)  NOT NULL,
+  `entidad`    VARCHAR(40)  NULL,
+  `id_entidad` INT          NULL,
+  `detalle`    VARCHAR(255) NULL,
+  `ip`         VARCHAR(45)  NULL,
+  `created_at` DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id_log`),
+  KEY `idx_log_correo_accion` (`correo`, `accion`, `created_at`),
+  KEY `idx_log_usuario` (`id_usuario`, `created_at`),
+  CONSTRAINT `fk_log_usuario` FOREIGN KEY (`id_usuario`) REFERENCES `USUARIO` (`id_usuario`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 -- (pendiente) Tablas de las siguientes specs, en orden de dependencias:
--- 003-gestion-acceso     PASSWORD_RESET, LOG_AUDITORIA
 -- 004-especialistas      ESPECIALISTA
 -- 005-horarios-novedades HORARIO, NOVEDAD_OPERATIVA
--- 006-pacientes          PACIENTE
+-- 006-pacientes          PACIENTE (ampliación de la ficha mínima)
 -- 007-tratamientos       SERVICIO
 -- 008-citas              CITA
 -- 009-historia-clinica   HISTORIA_CLINICA, CONSULTA, CONSULTA_SERVICIO, ODONTOGRAMA, DIENTE

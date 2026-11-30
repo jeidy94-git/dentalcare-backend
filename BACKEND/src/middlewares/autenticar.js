@@ -3,11 +3,12 @@
  *
  * 1. Lee `Authorization: Bearer <jwt>` y lo verifica con JWT_SECRET (HS256).
  * 2. Consulta en la BD el usuario y su rol EN CADA PETICIÓN: si alguno no está ACTIVO -> 401.
- * 3. Carga los permisos del rol desde la BD (no del token), para que retirar un permiso
+ * 3. Compara la versión de sesión del token (`ver`, 0 si no viene) con USUARIO.version_sesion:
+ *    si el usuario cerró sesión o restableció la contraseña -> 401 SESION_CERRADA (spec 003 · FR-007).
+ * 4. Carga los permisos del rol desde la BD (no del token), para que retirar un permiso
  *    surta efecto en la siguiente petición (FR-016).
  *
- * Deja en req.usuario: { idUsuario, correo, estado, idRol, nombreRol, estadoRol, permisos: Set }.
- * Pendiente spec 003: rechazar tokens revocados al cerrar sesión.
+ * Deja en req.usuario: { idUsuario, correo, estado, versionSesion, idRol, nombreRol, estadoRol, permisos: Set }.
  */
 
 const jwt = require('jsonwebtoken');
@@ -49,6 +50,9 @@ async function autenticar(req, res, next) {
     const sesion = await usuarioModel.buscarSesion(idUsuario);
     if (!sesion || sesion.estado !== 'ACTIVO' || sesion.estadoRol !== 'ACTIVO') {
         throw new ErrorNegocio(401, 'SESION_INVALIDA', 'La sesión no es válida; inicie sesión de nuevo');
+    }
+    if (Number(datos.ver ?? 0) !== sesion.versionSesion) {
+        throw new ErrorNegocio(401, 'SESION_CERRADA', 'La sesión fue cerrada; inicie sesión de nuevo');
     }
 
     const permisos = await permisoModel.nombresPorRol(sesion.idRol);
