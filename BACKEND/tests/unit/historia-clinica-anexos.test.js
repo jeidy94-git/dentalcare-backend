@@ -65,7 +65,9 @@ describe('US4 · archivos clínicos (HU-74)', () => {
         expect(datos.rutaPrivada).toMatch(/^1\/[0-9a-f-]{36}\.jpg$/);
         const absoluta = path.join(DIRECTORIO, datos.rutaPrivada);
         expect(fs.readFileSync(absoluta).equals(JPG)).toBe(true);
-        expect(fs.statSync(absoluta).mode & 0o777).toBe(0o600);
+        if (process.platform !== 'win32') {
+            expect(fs.statSync(absoluta).mode & 0o777).toBe(0o600);
+        }
         expect(r).not.toHaveProperty('rutaPrivada');
         expect(r.url).toBe('/api/v1/archivos-clinicos/4');
         expect(historiaService.auditar).toHaveBeenCalledWith(ROBERTO, 'ADJUNTAR_ARCHIVO_CLINICO', 1, 'archivo 4');
