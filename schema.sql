@@ -22,6 +22,8 @@ SET NAMES utf8mb4;
 -- Limpieza (orden inverso de dependencias)
 -- ----------------------------------------------------------------------------
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS `PACIENTE_ACUDIENTE`;   -- spec 006
+DROP TABLE IF EXISTS `PACIENTE_FICHA`;       -- spec 006
 DROP TABLE IF EXISTS `CONSENTIMIENTO`;
 DROP TABLE IF EXISTS `PLAN_TRATAMIENTO_DETALLE`;
 DROP TABLE IF EXISTS `PLAN_TRATAMIENTO`;
@@ -665,3 +667,43 @@ CREATE TABLE `CONSENTIMIENTO` (
 
 -- (pendiente) Tablas de las siguientes specs, en orden de dependencias:
 -- 006-pacientes          PACIENTE (ampliación de la ficha mínima)
+-- 009-historia-clinica   HISTORIA_CLINICA, CONSULTA, CONSULTA_SERVICIO, ODONTOGRAMA, DIENTE
+
+-- ============================================================================
+-- Spec 006 · Pacientes (RN-10, RN-11 · specs/006-pacientes/data-model.md)
+-- Regla de inmutabilidad: USUARIO (002) y PACIENTE (003) NO se alteran. La identidad del paciente
+-- sigue en USUARIO; la 006 agrega dos tablas satélite 1:1 con PACIENTE.
+-- ON DELETE CASCADE solo hacia las satélites: PACIENTE sigue sin borrarse si tiene citas o cobros.
+-- ============================================================================
+
+-- Datos demográficos y de emergencia (HU-42). Sin fila = ficha incompleta (registro en línea, R-07).
+CREATE TABLE `PACIENTE_FICHA` (
+  `id_paciente`         INT          NOT NULL,
+  `fecha_nacimiento`    DATE         NOT NULL,
+  `sexo`                VARCHAR(5)   NULL,
+  `eps`                 VARCHAR(60)  NOT NULL,
+  `contacto_emergencia` VARCHAR(80)  NOT NULL,
+  `telefono_emergencia` VARCHAR(13)  NOT NULL,
+  `created_at`          DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at`          DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id_paciente`),
+  CONSTRAINT `fk_ficha_paciente` FOREIGN KEY (`id_paciente`) REFERENCES `PACIENTE` (`id_paciente`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `chk_ficha_sexo` CHECK (`sexo` IS NULL OR `sexo` IN ('F', 'M', 'OTRO')),
+  CONSTRAINT `chk_ficha_telefono_emergencia` CHECK (`telefono_emergencia` REGEXP '^[0-9]{7,13}$')
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Acudiente del paciente menor de edad (HU-42 esc. 3: «el acudiente y su documento son obligatorios»).
+CREATE TABLE `PACIENTE_ACUDIENTE` (
+  `id_paciente`      INT          NOT NULL,
+  `nombre`           VARCHAR(80)  NOT NULL,
+  `tipo_documento`   VARCHAR(3)   NOT NULL,
+  `numero_documento` VARCHAR(13)  NOT NULL,
+  `parentesco`       VARCHAR(30)  NOT NULL,
+  `celular`          VARCHAR(13)  NULL,
+  `created_at`       DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at`       DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id_paciente`),
+  CONSTRAINT `fk_acudiente_paciente` FOREIGN KEY (`id_paciente`) REFERENCES `PACIENTE` (`id_paciente`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `chk_acudiente_tipo_documento` CHECK (`tipo_documento` IN ('CC', 'CE', 'PAS')),
+  CONSTRAINT `chk_acudiente_celular` CHECK (`celular` IS NULL OR `celular` REGEXP '^[0-9]{10,13}$')
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
