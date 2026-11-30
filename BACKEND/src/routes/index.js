@@ -40,4 +40,7 @@ router.use('/cuotas', require('./cuota.routes'));
 router.use('/pagos', require('./pago.routes'));
 router.use('/pacientes', require('./paciente-cobros.routes'));
 
+// Spec 006 · Pacientes. Va DESPUÉS de paciente-citas y paciente-cobros: maneja /, /me y /:id.
+router.use('/pacientes', require('./paciente.routes'));
+
 module.exports = router;

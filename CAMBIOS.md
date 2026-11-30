@@ -34,6 +34,9 @@ Entregable C9. Cada cambio en `schema.sql` o `seed.sql` se documenta aquí **en 
 | 2026-11-28 | `feature/010-cobros` | PLAN_PAGO, CUOTA | **Nuevas** (la v2 solo tenía `numero_cuotas` en VENTA): cuota inicial, número de cuotas, periodicidad, fecha de la primera cuota, saldo y estado (VIGENTE/PAGADO/EN_MORA/ANULADO); cuotas con vencimiento, valor pagado y estado (PENDIENTE/PAGADA/VENCIDA), índice (`estado`, `fecha_vencimiento`). | FR-017..FR-024, SC-003 |
 | 2026-11-28 | `feature/010-cobros` | CONSECUTIVO | **Nueva**: contador del número de cobro, sin huecos aunque se revierta una transacción. | FR-001, research R-03 |
 | 2026-11-28 | `feature/010-cobros` | COBRO… (semilla) | 5 cobros (2 de contado, uno con dos métodos; 2 a plazos, uno EN_MORA; 1 anulado), 2 planes, 7 cuotas, 7 pagos; solo se cobra la cita 5 y no se usan los tratamientos 2 ni 6 (pruebas de las specs 007 y 008). | Constitución VI |
+| 2026-11-29 | `feature/006-pacientes` | PACIENTE_FICHA | **Nueva**, satélite 1:1 de PACIENTE (PK = FK, ON DELETE CASCADE): `fecha_nacimiento`, `sexo` (F/M/OTRO, opcional), `eps`, `contacto_emergencia`, `telefono_emergencia` (CHECK 7–13 dígitos). Sin fila = ficha incompleta (pacientes registrados en línea por la 003). **PACIENTE y USUARIO no se alteran** (regla de inmutabilidad). | HU-42, FR-001, research R-02, R-07 |
+| 2026-11-29 | `feature/006-pacientes` | PACIENTE_ACUDIENTE | **Nueva**, satélite 1:1 de PACIENTE (ON DELETE CASCADE): `nombre`, `tipo_documento` (CC/CE/PAS), `numero_documento`, `parentesco`, `celular` (opcional). Obligatoria para menores de 18 años. | HU-42 esc. 3, FR-002, research R-06 |
+| 2026-11-29 | `feature/006-pacientes` | — (limpieza) | Dos `DROP TABLE IF EXISTS` nuevos al inicio de `schema.sql` (PACIENTE_ACUDIENTE y PACIENTE_FICHA) para que el script siga siendo idempotente. `seed.sql` **no cambia**: las pruebas y Postman crean sus propios pacientes. | research R-08 de la 001 |
 
 ## Formato de cada entrada
 
@@ -41,3 +44,23 @@ Entregable C9. Cada cambio en `schema.sql` o `seed.sql` se documenta aquí **en 
 - **Rama / Spec:** p. ej. `feature/001-roles-permisos`.
 - **Cambio:** qué se creó, modificó o eliminó y por qué.
 - **Trazabilidad:** IDs `HU-`, `RF-`, `RN-` o `FR-` que lo justifican.
+
+## Spec 006 · Desviaciones heredadas de USUARIO y ajuste sugerido para la spec 002
+
+Por la **regla de inmutabilidad** (ningún archivo de las specs 001, 002, 003, 007, 008 y 010 se modifica), la identidad del paciente sigue en USUARIO, con las restricciones de la spec 002. La 006 responde con errores de validación claros y **no inventa** correos ni celulares de relleno (aprobado por el PO el 2026-11-29). Detalle en `specs/006-pacientes/research.md` (R-03).
+
+| Spec 006 pide | USUARIO hoy (spec 002) | Respuesta de la 006 |
+|---|---|---|
+| `correo` único **si existe** (opcional) | `correo` VARCHAR(40) **NOT NULL** UNIQUE | 422 `details.correo = 'Obligatorio'` · 409 `DUPLICADO` |
+| `celular` sin unicidad (hermanos y acudientes lo comparten) | `celular` VARCHAR(12) **UNIQUE**, CHECK 10–12 dígitos | 409 `DUPLICADO` `details.celular` · 422 si no tiene 10–12 dígitos |
+| `tipo_documento` con **RC** (registro civil) | ENUM('CC','CE','TI','PAS') | 422 «El registro civil (RC) aún no está soportado…» |
+| `nombre` hasta 30 caracteres | `nombre` VARCHAR(20) | 422 «Máximo 20 caracteres» |
+
+**Ajuste sugerido para la dueña de la spec 002** (cambio coordinado; la 006 **no necesita cambios de código** porque reutiliza `usuarioService.validarDatosPersonales` y `verificarDuplicados`):
+
+1. `USUARIO.nombre` → VARCHAR(30) y `.texto('nombre', …, { max: 30 })` en `validarDatosPersonales`.
+2. Agregar `'RC'` a `TIPOS_DOCUMENTO` y al ENUM de `USUARIO.tipo_documento`.
+3. Permitir celular compartido: quitar `uq_usuario_celular`, o limitarlo a los roles distintos de PACIENTE, y ajustar `verificarDuplicados`.
+4. Permitir pacientes sin correo propio: `correo` NULL con UNIQUE (MySQL admite varios NULL). Esto también requiere revisar el inicio de sesión (003), que usa el correo como usuario.
+
+Los puntos 1 y 2 son de bajo riesgo. Los puntos 3 y 4 afectan el inicio de sesión y la recuperación de contraseña (003), por lo que conviene acordarlos con el PO.

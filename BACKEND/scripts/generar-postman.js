@@ -1110,6 +1110,170 @@ const carpetaCobros = {
     event: [{ listen: 'prerequest', script: { type: 'text/javascript', exec: fechasCobros } }],
 };
 
+// ------------------------------------------------------------------ 006 - Pacientes
+// {{fechaPacientes}} = miércoles hábil a 21 días o más (como {{fechaCita}} de la 008, una semana después).
+const fechasPacientes = [
+    '(() => {',
+    "const iso = (d) => d.toISOString().slice(0, 10);",
+    "const fijos = ['01-01', '05-01', '07-20', '08-07', '12-08', '12-25'];",
+    'const d = new Date(Date.now() - 5 * 3600 * 1000); d.setUTCDate(d.getUTCDate() + 21);',
+    'while (d.getUTCDay() !== 3 || fijos.includes(iso(d).slice(5))) d.setUTCDate(d.getUTCDate() + 1);',
+    "pm.collectionVariables.set('fechaPacientes', iso(d));",
+    '})();',
+];
+const PACIENTE_NUEVO = {
+    nombre: 'Lucía', apellido: 'Restrepo Gil', tipoDocumento: 'CC', numeroDocumento: '1.036.000.601', fechaNacimiento: '1990-05-14',
+    sexo: 'F', correo: 'lucia.restrepo@gmail.com', celular: '3005550601', direccion: 'Calle 49 # 50-12', ciudad: 'Rionegro',
+    eps: 'Sura', contactoEmergencia: 'Mario Restrepo', telefonoEmergencia: '3005550602', autorizaDatosSensibles: true,
+};
+const MENOR_NUEVO = {
+    ...PACIENTE_NUEVO, nombre: 'Sara', apellido: 'Ríos Mejía', tipoDocumento: 'TI', numeroDocumento: '1036000602', fechaNacimiento: '2014-03-08',
+    correo: 'sara.rios@gmail.com', celular: '3005550603',
+};
+const ACUDIENTE_NUEVO = { nombre: 'Diana Mejía', tipoDocumento: 'CC', numeroDocumento: '43000111', parentesco: 'Madre', celular: '3004440001' };
+
+const pa_seguridad = carpeta('Seguridad (401 · 403)', [
+    peticion('401 · sin token', 'GET', '/pacientes', { auth: null, status: 401, code: 'TOKEN_REQUERIDO' }),
+    peticion('403 · el paciente no lista pacientes', 'GET', '/pacientes', { auth: 'paciente', status: 403, code: 'SIN_PERMISO' }),
+    peticion('403 · la recepción no elimina pacientes', 'DELETE', '/pacientes/1', { auth: 'recepcion', status: 403, code: 'SIN_PERMISO' }),
+], 'RNF-SEG-04 · el rol PACIENTE no recibe pacientes.* (usa /pacientes/me).');
+
+const pa_hu42 = carpeta('HU-42 · Registrar un paciente', [
+    peticion('201 · adulto (documento normalizado a dígitos)', 'POST', '/pacientes', {
+        auth: 'recepcion', body: PACIENTE_NUEVO, status: 201,
+        tests: [
+            datos,
+            "pm.test('ACTIVO, ficha completa y documento 1036000601', () => { pm.expect(d.estado).to.eql('ACTIVO'); pm.expect(d.fichaCompleta).to.eql(true); pm.expect(d.numeroDocumento).to.eql('1036000601'); });",
+            "pm.test('sin acudiente ni saldo', () => { pm.expect(d.acudiente).to.eql(null); pm.expect(d.saldoPendiente).to.eql(0); });",
+            "pm.collectionVariables.set('idPacienteNuevo', d.idPaciente);",
+        ],
+    }),
+    peticion('409 · documento ya registrado', 'POST', '/pacientes', {
+        auth: 'recepcion', body: { ...PACIENTE_NUEVO, correo: 'otro.correo@gmail.com', celular: '3005550699' }, status: 409, code: 'DUPLICADO',
+        tests: ["pm.test('details.numeroDocumento', () => pm.expect(pm.response.json().error.details).to.have.property('numeroDocumento'));"],
+    }),
+    peticion('422 · menor sin acudiente', 'POST', '/pacientes', {
+        auth: 'recepcion', body: MENOR_NUEVO, status: 422, code: 'VALIDACION',
+        tests: ["pm.test('details.acudiente', () => pm.expect(pm.response.json().error.details).to.have.property('acudiente'));"],
+    }),
+    peticion('201 · menor con acudiente', 'POST', '/pacientes', {
+        auth: 'recepcion', body: { ...MENOR_NUEVO, acudiente: ACUDIENTE_NUEVO }, status: 201,
+        tests: [
+            datos,
+            "pm.test('menor con su acudiente', () => { pm.expect(d.menorDeEdad).to.eql(true); pm.expect(d.acudiente.parentesco).to.eql('Madre'); });",
+            "pm.collectionVariables.set('idPacienteMenor', d.idPaciente);",
+        ],
+    }),
+    peticion('422 · registro civil (RC) no soportado por USUARIO (R-03)', 'POST', '/pacientes', {
+        auth: 'recepcion', body: { ...MENOR_NUEVO, tipoDocumento: 'RC', acudiente: ACUDIENTE_NUEVO }, status: 422, code: 'VALIDACION',
+        tests: ["pm.test('mensaje claro', () => pm.expect(pm.response.json().error.details.tipoDocumento).to.match(/registro civil/));"],
+    }),
+    peticion('422 · campos vacíos', 'POST', '/pacientes', { auth: 'recepcion', body: {}, status: 422, code: 'VALIDACION' }),
+], 'RF-PAC-01..03 · RN-10 · Ley 1581');
+
+const pa_hu43y44 = carpeta('HU-43 / HU-44 · Listar y buscar', [
+    peticion('200 · listado paginado', 'GET', '/pacientes?page=1&limit=50', {
+        auth: 'recepcion', status: 200,
+        tests: ["pm.test('meta y al menos 4 pacientes', () => { const b = pm.response.json(); pm.expect(b.meta.page).to.eql(1); pm.expect(b.meta.total).to.be.at.least(4); });"],
+    }),
+    peticion('200 · buscar por documento con puntos', 'GET', '/pacientes?q=1.036.000.601', {
+        auth: 'recepcion', status: 200,
+        tests: ["pm.test('solo Lucía', () => pm.expect(pm.response.json().data.map((p) => p.idPaciente)).to.eql([Number(pm.collectionVariables.get('idPacienteNuevo'))]));"],
+    }),
+    peticion('200 · sin coincidencias', 'GET', '/pacientes?q=zzzz', {
+        auth: 'recepcion', status: 200, tests: ["pm.test('lista vacía', () => pm.expect(pm.response.json().data).to.eql([]));"],
+    }),
+    peticion('422 · estado inválido', 'GET', '/pacientes?estado=BORRADO', { auth: 'recepcion', status: 422, code: 'VALIDACION' }),
+], 'RF-PAC-04 · RF-PAC-05');
+
+const pa_hu45 = carpeta('HU-45 · Detalle del paciente', [
+    peticion('200 · detalle con saldo y próximas citas', 'GET', '/pacientes/1', {
+        auth: 'recepcion', status: 200,
+        tests: [
+            datos,
+            "pm.test('alertas, próximas citas, saldo y acciones', () => { pm.expect(d.alertas).to.be.an('array'); pm.expect(d.proximasCitas).to.be.an('array'); pm.expect(d.saldoPendiente).to.be.a('number'); pm.expect(d.acciones.eliminar).to.eql(false); });",
+            "pm.test('sin datos clínicos (FR-007)', () => pm.expect(JSON.stringify(d)).to.not.match(/diagnostic|evoluci/i));",
+        ],
+    }),
+    peticion('404 · inexistente', 'GET', '/pacientes/999', { auth: 'recepcion', status: 404, code: 'PACIENTE_NO_EXISTE' }),
+    peticion('422 · id inválido', 'GET', '/pacientes/abc', { auth: 'recepcion', status: 422, code: 'VALIDACION' }),
+], 'RF-PAC-06 · RF-PAC-07');
+
+const pa_hu46 = carpeta('HU-46 · Editar un paciente', [
+    peticion('200 · cambiar el celular', 'PUT', '/pacientes/{{idPacienteNuevo}}', {
+        auth: 'recepcion', body: { ...PACIENTE_NUEVO, celular: '3005550699' }, status: 200,
+        tests: [datos, "pm.test('celular actualizado', () => pm.expect(d.celular).to.eql('3005550699'));"],
+    }),
+    peticion('409 · documento de otro paciente', 'PUT', '/pacientes/{{idPacienteNuevo}}', {
+        auth: 'recepcion', body: { ...PACIENTE_NUEVO, numeroDocumento: '1036000602', celular: '3005550699' }, status: 409, code: 'DUPLICADO',
+    }),
+    peticion('422 · campos vacíos', 'PUT', '/pacientes/{{idPacienteNuevo}}', { auth: 'recepcion', body: { nombre: '' }, status: 422, code: 'VALIDACION' }),
+], 'RF-PAC-08');
+
+const pa_hu47 = carpeta('HU-47 · Cambiar el estado', [
+    peticion('201 · (preparación) cita para Lucía', 'POST', '/citas', {
+        auth: 'recepcion',
+        rawBody: '{ "idPaciente": {{idPacienteNuevo}}, "idEspecialista": 1, "fecha": "{{fechaPacientes}}", "horaInicio": "16:30", "tratamientos": [2], "descripcion": "Control" }',
+        status: 201, tests: [datos, "pm.collectionVariables.set('idCitaPaciente006', d.idCita);"],
+    }),
+    peticion('409 · con citas pendientes pide confirmación', 'PATCH', '/pacientes/{{idPacienteNuevo}}/estado', {
+        auth: 'recepcion', body: { estado: 'INACTIVO' }, status: 409, code: 'PACIENTE_CON_CITAS_PENDIENTES',
+        tests: ["pm.test('lista la cita', () => pm.expect(pm.response.json().error.details.citas[0].idCita).to.eql(Number(pm.collectionVariables.get('idCitaPaciente006'))));"],
+    }),
+    peticion('200 · inactivar confirmando (cancela la cita)', 'PATCH', '/pacientes/{{idPacienteNuevo}}/estado', {
+        auth: 'recepcion', body: { estado: 'INACTIVO', confirmar: true }, status: 200,
+        tests: [datos, "pm.test('INACTIVO y cita cancelada', () => { pm.expect(d.estado).to.eql('INACTIVO'); pm.expect(d.citasCanceladas).to.eql([Number(pm.collectionVariables.get('idCitaPaciente006'))]); });"],
+    }),
+    peticion('409 · un inactivo no recibe citas (FR-010)', 'POST', '/citas', {
+        auth: 'recepcion',
+        rawBody: '{ "idPaciente": {{idPacienteNuevo}}, "idEspecialista": 1, "fecha": "{{fechaPacientes}}", "horaInicio": "17:15", "tratamientos": [2] }',
+        status: 409, code: 'PACIENTE_INACTIVO',
+    }),
+    peticion('409 · un inactivo no se edita', 'PUT', '/pacientes/{{idPacienteNuevo}}', {
+        auth: 'recepcion', body: PACIENTE_NUEVO, status: 409, code: 'PACIENTE_INACTIVO',
+    }),
+    peticion('409 · mismo estado', 'PATCH', '/pacientes/{{idPacienteNuevo}}/estado', {
+        auth: 'recepcion', body: { estado: 'INACTIVO' }, status: 409, code: 'MISMO_ESTADO',
+    }),
+    peticion('200 · reactivar', 'PATCH', '/pacientes/{{idPacienteNuevo}}/estado', {
+        auth: 'recepcion', body: { estado: 'ACTIVO' }, status: 200,
+        tests: ["pm.test('ACTIVO', () => pm.expect(pm.response.json().data.estado).to.eql('ACTIVO'));"],
+    }),
+], 'RF-PAC-09 · RF-PAC-10 · RN-10');
+
+const pa_hu48 = carpeta('HU-48 · Eliminar un paciente', [
+    peticion('409 · con citas y cobros (se conserva 15 años)', 'DELETE', '/pacientes/1', {
+        auth: 'admin', status: 409, code: 'PACIENTE_CON_REGISTROS',
+        tests: ["pm.test('sugiere inactivar', () => pm.expect(pm.response.json().error.details.sugerencia).to.eql('INACTIVAR'));"],
+    }),
+    peticion('200 · sin registros (la menor)', 'DELETE', '/pacientes/{{idPacienteMenor}}', {
+        auth: 'admin', status: 200, tests: ["pm.test('eliminado', () => pm.expect(pm.response.json().data).to.eql({ eliminado: true }));"],
+    }),
+    peticion('404 · ya no existe', 'GET', '/pacientes/{{idPacienteMenor}}', { auth: 'admin', status: 404, code: 'PACIENTE_NO_EXISTE' }),
+], 'RF-PAC-11 · RF-PAC-12 · RN-11');
+
+const pa_hu49 = carpeta('HU-49 · Mis datos (paciente)', [
+    peticion('200 · ver mis datos', 'GET', '/pacientes/me', {
+        auth: 'paciente', status: 200,
+        tests: [datos, "pm.test('es Andrés, sin acciones del personal', () => { pm.expect(d.idPaciente).to.eql(1); pm.expect(d).to.not.have.property('acciones'); });"],
+    }),
+    peticion('200 · cambiar celular y dirección', 'PUT', '/pacientes/me', {
+        auth: 'paciente', body: { celular: '3001118888', direccion: 'Carrera 70 # 10-20' }, status: 200,
+        tests: [datos, "pm.test('actualizados', () => { pm.expect(d.celular).to.eql('3001118888'); pm.expect(d.direccion).to.eql('Carrera 70 # 10-20'); });"],
+    }),
+    peticion('422 · el documento y el correo no son editables', 'PUT', '/pacientes/me', {
+        auth: 'paciente', body: { numeroDocumento: '999999', correo: 'otro@x.co' }, status: 422, code: 'VALIDACION',
+    }),
+    peticion('403 · el personal no usa este portal', 'GET', '/pacientes/me', { auth: 'recepcion', status: 403, code: 'SIN_PERMISO' }),
+], 'RF-PAC-13 · RNF-PRI-03 · research R-08');
+
+const carpetaPacientes = {
+    ...carpeta('006 - Pacientes', [pa_seguridad, pa_hu42, pa_hu43y44, pa_hu45, pa_hu46, pa_hu47, pa_hu48, pa_hu49],
+        'Spec 006 · HU-42..HU-49 · contrato: specs/006-pacientes/contracts/pacientes.api.md. ' +
+        'Crea sus propios pacientes; usa al paciente 1 (Andrés) para RN-11 y el portal. Fecha dinámica: {{fechaPacientes}}.'),
+    event: [{ listen: 'prerequest', script: { type: 'text/javascript', exec: fechasPacientes } }],
+};
+
 // ------------------------------------------------------------------ scripts de colección
 const firmarJwt = [
     '// Firma JWT HS256 con jwtSecret (el mismo JWT_SECRET de BACKEND/.env). Nunca guarde tokens ni el secreto en el repositorio.',
@@ -1189,6 +1353,10 @@ const coleccion = {
         { key: 'idCobroPlan2', value: '' },
         { key: 'idPlanPago', value: '' },
         { key: 'idPago', value: '' },
+        { key: 'fechaPacientes', value: '' },
+        { key: 'idPacienteNuevo', value: '' },
+        { key: 'idPacienteMenor', value: '' },
+        { key: 'idCitaPaciente006', value: '' },
     ],
     item: [
         carpeta('001 - Roles y Permisos', [seguridad, hu08catalogo, hu01, hu03y05, hu04, hu02, hu08y10, hu09, hu06, hu07],
@@ -1201,6 +1369,7 @@ const coleccion = {
             'Spec 007 · HU-50..HU-55 · contrato: specs/007-tratamientos/contracts/tratamientos.api.md'),
         carpetaCitas,
         carpetaCobros,
+        carpetaPacientes,
     ],
 };
 
