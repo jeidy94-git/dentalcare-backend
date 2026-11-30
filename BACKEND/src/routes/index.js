@@ -40,4 +40,7 @@ router.use('/cuotas', require('./cuota.routes'));
 router.use('/pagos', require('./pago.routes'));
 router.use('/pacientes', require('./paciente-cobros.routes'));
 
+// Spec 004 · Especialistas. Después de especialista-citas (008): /me/citas y /:id/disponibilidad son de la 008.
+router.use('/especialistas', require('./especialista.routes'));
+
 module.exports = router;
