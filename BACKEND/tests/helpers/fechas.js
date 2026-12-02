@@ -7,9 +7,13 @@ const { calcularFestivosColombia } = require('../../src/services/festivos.servic
 
 const esFestivo = (fecha) => calcularFestivosColombia(Number(fecha.slice(0, 4))).some((f) => f.fecha === fecha);
 
-/** Primer día con ese día de la semana (1 = lunes) a partir de hoy + 7 * semanas días, que no sea festivo. */
-function proximoDiaHabil(dia = 1, { semanas = 2 } = {}) {
-    let fecha = sumarDias(ahoraBogota().fecha, 7 * semanas);
+/**
+ * Primer día con ese día de la semana (1 = lunes) a partir de hoy + 7 * semanas días, que no sea festivo.
+ * Con `despuesDe` busca a partir del día siguiente a esa fecha: así varias fechas quedan en orden
+ * (p. ej. MARTES después de LUNES) sin importar qué día de la semana sea hoy.
+ */
+function proximoDiaHabil(dia = 1, { semanas = 2, despuesDe = null } = {}) {
+    let fecha = despuesDe ? sumarDias(despuesDe, 1) : sumarDias(ahoraBogota().fecha, 7 * semanas);
     while (diaSemana(fecha) !== dia || esFestivo(fecha)) fecha = sumarDias(fecha, 1);
     return fecha;
 }
