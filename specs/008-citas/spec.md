@@ -8,6 +8,8 @@
 
 > Spec generada a partir del SRS v2.0 y de las historias de usuario del proyecto. Respeta la estructura de `spec-template.md` de spec-kit; los encabezados van en español con su equivalente en inglés. Antes de `/speckit.plan`, ejecute `/speckit.clarify` si hay marcas `[NEEDS CLARIFICATION]`.
 
+> **Nota (2026-12-01):** La integración con Nager.Date (consulta, caché, clasificación de fallas 502/503/504 y respaldo) se trasladó a la spec independiente [`013-api-festivos-nager`](../013-api-festivos-nager/spec.md). Esta spec conserva la regla de negocio RN-28 (FR-026: 422 `FECHA_FESTIVA`).
+
 ## Aclaraciones (Clarifications)
 
 ### Sesión 2026-11-28 (Product Owner)

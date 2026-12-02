@@ -34,4 +34,4 @@
 
 - [X] T030 Carpeta «005 - Horarios y novedades» en el generador de Postman · `BACKEND/scripts/generar-postman.js`
 - [X] T031 `npm test` completo y `npm run test:postman` contra MySQL 8.0.46 · 641/641 Jest, 308 peticiones Newman sin fallos (2026-11-29)
-- [ ] T032 Pull Request `feature/005-horarios-novedades` → `develop`
+- [X] T032 Pull Request `feature/005-horarios-novedades` → `develop` · **Hecho: PR #5 fusionado en `develop`; `develop` → `main` en el PR #13 (2026-12-02 UTC)**

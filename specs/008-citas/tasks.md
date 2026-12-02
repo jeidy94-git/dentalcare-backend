@@ -271,7 +271,7 @@
   - FR-001..027 con tarea y prueba; escenarios HU-56..70.
   - Sin SQL fuera de `models/`.
   - Ninguna consulta a ESPECIALISTA, HORARIO, NOVEDAD ni PACIENTE fuera de `integracion.model` (solo los puertos).
-- [ ] T054 Abrir el PR `feature/008-citas` → `develop` **después de fusionar la 003 y la 007** (research R-14), con la trazabilidad HU/RF y el contrato de integración destacado para las compañeras · GitHub
+- [X] T054 Abrir el PR `feature/008-citas` → `develop` **después de fusionar la 003 y la 007** (research R-14), con la trazabilidad HU/RF y el contrato de integración destacado para las compañeras · GitHub · **Hecho: PR #8 fusionado en `develop`; `develop` → `main` en el PR #13 (2026-12-02 UTC)**
 
 ---
 

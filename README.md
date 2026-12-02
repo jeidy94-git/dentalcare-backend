@@ -249,6 +249,7 @@ Además del permiso, cada consulta aplica el **alcance por identidad** (RNF-PRI-
 **Festivos (RN-28, FR-026, FR-027):**
 - Ninguna cita se agenda ni se mueve a un festivo de Colombia → 422 `FECHA_FESTIVA`, con `details.fecha = "Es festivo: Navidad"`.
 - La fuente es [Nager.Date](https://date.nager.at) (`fetch` nativo, sin API key, con caché de 24 h por año). Si no responde, se usa un cálculo local de los 18 festivos de ley (Ley Emiliani y Pascua), que no se guarda en caché.
+- **Spec 013 · fallas del proveedor:** `GET /citas/festivos` ya no oculta la falla: responde **504** `PROVEEDOR_TIEMPO_AGOTADO`, **503** `PROVEEDOR_NO_DISPONIBLE` (con `Retry-After` si Nager.Date lo envía) o **502** `PROVEEDOR_RESPUESTA_INVALIDA`. Con `?respaldo=local` acepta el cálculo local y lo indica en `errorProveedor`. Agendar y la disponibilidad siguen usando el respaldo (RN-28) y registran la falla en el log. Contrato: [`specs/013-api-festivos-nager/contracts/festivos.api.md`](specs/013-api-festivos-nager/contracts/festivos.api.md).
 - `FESTIVOS_MODO=local` no usa la red (pruebas). `FESTIVOS_EXCLUIR` y `FESTIVOS_INCLUIR` ajustan fechas puntuales: por ejemplo, Nager.Date incluye el 2026-07-13 (Virgen de Chiquinquirá), que el PO debe confirmar.
 
 **Recordatorios (HU-70):** Se envía un correo 24 horas antes de cada cita pendiente (ventana de 23 a 25 h). Si falla, se reintenta hasta 3 veces y la cita queda con `recordatorio: 'FALLIDO'` para que la recepción llame. Hay dos formas de activarlos:

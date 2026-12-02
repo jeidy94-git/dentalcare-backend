@@ -32,4 +32,4 @@
 
 - [X] T014 `npm test`: 579/579 (554 + 25) · `npm run test:postman`: 286/286
 - [X] T015 `git diff` sin líneas borradas ni alteradas en archivos existentes
-- [ ] T016 Trasladar con `cherry-pick` después de la 011, cuando `develop` tenga las specs anteriores, y abrir el PR
+- [X] T016 Trasladar con `cherry-pick` después de la 011, cuando `develop` tenga las specs anteriores, y abrir el PR · **Hecho: PR #12 fusionado en `develop`; `develop` → `main` en el PR #13 (2026-12-02 UTC)**
