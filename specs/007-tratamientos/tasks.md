@@ -129,7 +129,7 @@
 - [X] T028 [P] Ejecutar `quickstart.md` contra el servidor real y `dentalcare_dev` · `specs/007-tratamientos/quickstart.md`
 - [X] T029 `npm run test:coverage` en verde; RN-12 y RN-13 con caso de éxito y de rechazo · `BACKEND/`
 - [X] T030 `/speckit.analyze`: FR-001..007 con tarea y prueba; escenarios HU-50..55; sin SQL fuera de `models/` · `specs/007-tratamientos/`
-- [ ] T031 Abrir el PR `feature/007-tratamientos` → `develop` con la trazabilidad HU/RF **cuando se fusione el PR #3** (research R-09), para que solo muestre los commits de la 007 · GitHub
+- [X] T031 Abrir el PR `feature/007-tratamientos` → `develop` con la trazabilidad HU/RF **cuando se fusione el PR #3** (research R-09), para que solo muestre los commits de la 007 · GitHub · **Hecho: PR #7 fusionado en `develop`; `develop` → `main` en el PR #13 (2026-12-02 UTC)**
 
 ---
 

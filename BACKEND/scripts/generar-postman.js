@@ -653,7 +653,16 @@ const c_festivos = carpeta('FR-027 · Calendario de festivos', [
     peticion('200 · un paciente también lo consulta', 'GET', '/citas/festivos', { auth: 'paciente', status: 200 }),
     peticion('422 · año fuera de 2000–2100', 'GET', '/citas/festivos?anio=1990', { status: 422, code: 'VALIDACION' }),
     peticion('401 · sin token', 'GET', '/citas/festivos', { auth: null, status: 401, code: 'TOKEN_REQUERIDO' }),
-], 'FR-027 · RN-28. En Newman (FESTIVOS_MODO=local) la fuente es calculo-local; con red y FESTIVOS_MODO=api, nager.');
+    peticion('200 · respaldo=local acepta el cálculo local (spec 013)', 'GET', '/citas/festivos?anio=2026&respaldo=local', {
+        auth: 'recepcion', status: 200,
+        tests: [
+            datos,
+            "pm.test('errorProveedor presente (null si el proveedor respondió)', () => pm.expect(d).to.have.property('errorProveedor'));",
+        ],
+    }),
+    peticion('422 · respaldo con un valor no permitido (spec 013)', 'GET', '/citas/festivos?anio=2026&respaldo=siempre', { status: 422, code: 'VALIDACION' }),
+], 'FR-027 · RN-28 · spec 013. En Newman (FESTIVOS_MODO=local) la fuente es calculo-local; con red y FESTIVOS_MODO=api, nager. '
+    + 'Los 502 / 503 / 504 del proveedor se prueban en Jest con fetch simulado (tests/*/festivos*).');
 
 const c_hu56 = carpeta('HU-56 · Agendar una cita', [
     peticion('200 · disponibilidad de Roberto (cada 15 min)', 'GET', '/especialistas/1/disponibilidad?fecha={{fechaCita}}&tratamiento=2', {

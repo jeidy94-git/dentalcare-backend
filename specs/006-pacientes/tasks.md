@@ -51,4 +51,4 @@
 
 - [X] T020 `npm test`: 585/585 (519 anteriores + 66 nuevas) · `npm run test:postman`: 281/281
 - [X] T021 Revisar que `git diff` no borre líneas de archivos existentes (solo inserciones)
-- [ ] T022 Cuando `develop` tenga la 003, la 007, la 008 y la 010: crear `feature/006-pacientes` desde `develop`, pasar los commits de la 006 con `cherry-pick`, repetir T020 y abrir el PR hacia `develop` (revisión de @jeidy94-git por CODEOWNERS de `schema.sql`, `routes/index.js`, `scripts/`, `postman/`, `tests/` y `CAMBIOS.md`)
+- [X] T022 Cuando `develop` tenga la 003, la 007, la 008 y la 010: crear `feature/006-pacientes` desde `develop`, pasar los commits de la 006 con `cherry-pick`, repetir T020 y abrir el PR hacia `develop` (revisión de @jeidy94-git por CODEOWNERS de `schema.sql`, `routes/index.js`, `scripts/`, `postman/`, `tests/` y `CAMBIOS.md`) · **Hecho: PR #10 fusionado en `develop`; `develop` → `main` en el PR #13 (2026-12-02 UTC)**
