@@ -9,13 +9,18 @@ const festivos = require('../services/festivos.service');
 const { responder } = require('../utils/respuesta');
 const { leerId } = require('../utils/parametros');
 const { ahoraBogota } = require('../utils/fechas');
+const { Validador } = require('../utils/validacion');
 
 const cuerpo = (req) => req.body ?? {};
 
-/** GET /citas/festivos?anio (FR-027, RN-28) */
+/**
+ * GET /citas/festivos?anio&respaldo (FR-027, RN-28 · spec 013)
+ * Si Nager.Date falla responde 502 / 503 / 504; con respaldo=local acepta el cálculo local (200 + errorProveedor).
+ */
 async function festivosDelAnio(req, res) {
     const anio = req.query.anio ?? ahoraBogota().fecha.slice(0, 4);
-    responder(res, await festivos.festivosDe(anio));
+    new Validador().enLista('respaldo', req.query.respaldo, ['LOCAL'], { obligatorio: false }).validar();
+    responder(res, await festivos.festivosDe(anio, { estricto: String(req.query.respaldo ?? '').toLowerCase() !== 'local' }));
 }
 
 /** GET /citas (HU-57, HU-59) */
