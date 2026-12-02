@@ -7,17 +7,43 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "test": "jest",
-    "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage"
+    "db:cargar": "node scripts/cargar-bd.js",
+    "test": "jest --runInBand",
+    "test:unit": "jest --selectProjects unit",
+    "test:integration": "jest --selectProjects integration --runInBand",
+    "test:watch": "jest --selectProjects unit --watch",
+    "test:coverage": "jest --runInBand --coverage",
+    "test:postman": "node scripts/postman.js",
+    "postman:generar": "node scripts/generar-postman.js",
+    "recordatorios": "node scripts/recordatorios.js",
+    "cartera": "node scripts/cartera.js"
   },
   "jest": {
-    "testEnvironment": "node",
-    "roots": [
-      "<rootDir>/tests"
+    "collectCoverageFrom": [
+      "src/**/*.js"
     ],
-    "setupFiles": [
-      "<rootDir>/tests/setup.js"
+    "projects": [
+      {
+        "displayName": "unit",
+        "testEnvironment": "node",
+        "setupFiles": [
+          "<rootDir>/tests/setup.js"
+        ],
+        "testMatch": [
+          "<rootDir>/tests/unit/**/*.test.js"
+        ]
+      },
+      {
+        "displayName": "integration",
+        "testEnvironment": "node",
+        "setupFiles": [
+          "<rootDir>/tests/setup.js"
+        ],
+        "testMatch": [
+          "<rootDir>/tests/integration/**/*.test.js"
+        ],
+        "globalSetup": "<rootDir>/tests/helpers/globalSetup.js"
+      }
     ]
   },
   "engines": {
@@ -34,10 +60,12 @@
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
     "morgan": "^1.12.1",
-    "mysql2": "^3.24.6"
+    "mysql2": "^3.24.6",
+    "nodemailer": "^10.6.1"
   },
   "devDependencies": {
     "jest": "^30.5.2",
+    "newman": "^6.2.3",
     "supertest": "^7.3.2"
   }
 }

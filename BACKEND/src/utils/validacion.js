@@ -119,6 +119,78 @@ class Validador {
         return this;
     }
 
+    /** Identificador de ruta (:id): entero positivo, siempre obligatorio. */
+    idPositivo(campo, valor) {
+        const texto = String(valor ?? '').trim();
+        if (!/^[1-9]\d{0,9}$/.test(texto) || Number(texto) > 2147483647) {
+            this.#errores[campo] = 'Debe ser un identificador numérico válido';
+        }
+        return this;
+    }
+
+    /**
+     * Fecha y hora ISO-8601 con zona (p. ej. 2026-11-27T10:00:00.000-05:00 o ...Z).
+     * La usa el bloqueo optimista (updatedAt).
+     */
+    fechaHoraIso(campo, valor, { obligatorio = true } = {}) {
+        if (this.#vacio(valor)) {
+            if (obligatorio) this.#errores[campo] = 'Obligatorio';
+            return this;
+        }
+        const texto = String(valor).trim();
+        const formato = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/;
+        if (!formato.test(texto) || Number.isNaN(new Date(texto).getTime())) {
+            this.#errores[campo] = 'Use fecha y hora ISO-8601 con zona (YYYY-MM-DDTHH:MM:SS.sssZ)';
+        }
+        return this;
+    }
+
+    /** Contraseña: 8–30 caracteres, al menos una mayúscula y un número (spec 002 HU-11, RN-06). */
+    contrasena(campo, valor, { obligatorio = true } = {}) {
+        if (this.#vacio(valor)) {
+            if (obligatorio) this.#errores[campo] = 'Obligatoria';
+            return this;
+        }
+        const texto = String(valor);
+        if (texto.length < 8 || texto.length > 30) this.#errores[campo] = 'Debe tener entre 8 y 30 caracteres';
+        else if (!/[A-ZÁÉÍÓÚÑ]/.test(texto)) this.#errores[campo] = 'Debe tener al menos una mayúscula';
+        else if (!/\d/.test(texto)) this.#errores[campo] = 'Debe tener al menos un número';
+        return this;
+    }
+
+    /** Número de documento: 5–13 letras o dígitos, sin espacios ni símbolos (el pasaporte admite letras). */
+    documento(campo, valor, { obligatorio = true } = {}) {
+        if (this.#vacio(valor)) {
+            if (obligatorio) this.#errores[campo] = 'Obligatorio';
+            return this;
+        }
+        if (!/^[A-Za-z0-9]{5,13}$/.test(String(valor).trim())) {
+            this.#errores[campo] = 'Debe tener entre 5 y 13 letras o dígitos, sin espacios ni símbolos';
+        }
+        return this;
+    }
+
+    /**
+     * Valor monetario en COP (spec 007 · research R-02): número no negativo con hasta 2 decimales,
+     * dentro de [min, max]. Rechaza textos no numéricos, booleanos y notación exponencial ("1e3").
+     */
+    precio(campo, valor, { obligatorio = true, min = 0, max = 9999999999.99 } = {}) {
+        if (this.#vacio(valor)) {
+            if (obligatorio) this.#errores[campo] = 'Obligatorio';
+            return this;
+        }
+        const texto = String(valor).trim();
+        if ((typeof valor !== 'number' && typeof valor !== 'string') || !/^\d+(\.\d{1,2})?$/.test(texto)) {
+            this.#errores[campo] = 'Debe ser un valor numérico con máximo 2 decimales';
+            return this;
+        }
+        const n = Number(texto);
+        const formato = (v) => `$ ${v.toLocaleString('es-CO')}`;
+        if (n < min) this.#errores[campo] = `El valor mínimo es ${formato(min)}`;
+        else if (n > max) this.#errores[campo] = `El valor máximo es ${formato(max)}`;
+        return this;
+    }
+
     /** Agrega un error personalizado. */
     agregar(campo, mensaje) {
         this.#errores[campo] = mensaje;

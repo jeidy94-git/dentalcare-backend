@@ -6,6 +6,7 @@
  *   JSON mal formado                 -> 400 JSON_INVALIDO
  *   Token JWT inválido o vencido     -> 401
  *   Registro duplicado en MySQL      -> 409 DUPLICADO
+ *   Registro referenciado (FK)       -> 409 REGISTRO_EN_USO
  *   Otros 4xx de Express (413, ...)  -> su status
  *   Cualquier otro                   -> 500 sin trazas al cliente
  */
@@ -17,6 +18,7 @@ const { responderError } = require('../utils/respuesta');
 // eslint-disable-next-line no-unused-vars
 function manejarErrores(err, req, res, next) {
     if (err instanceof ErrorNegocio) {
+        if (err.cabeceras) res.set(err.cabeceras); // p. ej. Retry-After en el 429 (spec 003)
         return responderError(res, err.status, err.codigo, err.message, err.detalles);
     }
 
@@ -33,6 +35,10 @@ function manejarErrores(err, req, res, next) {
 
     if (err.code === 'ER_DUP_ENTRY') {
         return responderError(res, 409, 'DUPLICADO', 'Ya existe un registro con esos datos');
+    }
+
+    if (err.code === 'ER_ROW_IS_REFERENCED_2' || err.code === 'ER_ROW_IS_REFERENCED') {
+        return responderError(res, 409, 'REGISTRO_EN_USO', 'El registro está en uso por otros datos y no se puede eliminar');
     }
 
     const status = err.status || err.statusCode;
