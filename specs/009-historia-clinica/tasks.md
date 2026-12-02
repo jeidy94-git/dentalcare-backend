@@ -32,7 +32,7 @@
 
 - [X] T030 Carpeta «009 - Historia clínica» en el generador de Postman · `BACKEND/scripts/generar-postman.js`
 - [X] T031 `npm test` completo y `npm run test:postman` contra MySQL 8.0.46 · 712/712 Jest, 343 peticiones / 1199 aserciones Newman sin fallos (2026-11-29)
-- [ ] T032 Pull Request `feature/009-historia-clinica` → `develop`
+- [X] T032 Pull Request `feature/009-historia-clinica` → `develop` · **Hecho: PR #6 fusionado en `develop`; `develop` → `main` en el PR #13 (2026-12-02 UTC)**
 
 ## Cobertura FR → tareas
 

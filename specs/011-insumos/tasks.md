@@ -34,4 +34,4 @@
 
 - [X] T013 `npm test`: 554/554 (519 + 35) · `npm run test:postman`: 270/270
 - [X] T014 `git diff` sin líneas borradas en archivos existentes
-- [ ] T015 Trasladar con `cherry-pick` a una rama desde `develop` cuando estén fusionadas las specs anteriores y abrir el PR (revisión de @jeidy94-git por CODEOWNERS en `schema.sql`, `routes/index.js`, `scripts/`, `postman/`, `tests/` y `CAMBIOS.md`)
+- [X] T015 Trasladar con `cherry-pick` a una rama desde `develop` cuando estén fusionadas las specs anteriores y abrir el PR (revisión de @jeidy94-git por CODEOWNERS en `schema.sql`, `routes/index.js`, `scripts/`, `postman/`, `tests/` y `CAMBIOS.md`) · **Hecho: PR #11 fusionado en `develop`; `develop` → `main` en el PR #13 (2026-12-02 UTC)**
