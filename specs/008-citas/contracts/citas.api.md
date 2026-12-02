@@ -40,7 +40,7 @@ Base: `/api/v1`. Toda respuesta es el sobre C3. Todas las rutas exigen `Authoriz
 
 ### GET /citas/festivos?anio=YYYY
 
-Calendario de festivos (FR-027, RN-28). Solo exige autenticación.
+Calendario de festivos (FR-027, RN-28). Solo exige autenticación. **Contrato vigente, con `respaldo` y los errores 502/503/504 del proveedor: [spec 013](../../013-api-festivos-nager/contracts/festivos.api.md).**
 
 - **200**:
 
