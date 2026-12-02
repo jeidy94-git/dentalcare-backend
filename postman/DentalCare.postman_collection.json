@@ -5046,7 +5046,7 @@
       "item": [
         {
           "name": "FR-027 · Calendario de festivos",
-          "description": "FR-027 · RN-28. En Newman (FESTIVOS_MODO=local) la fuente es calculo-local; con red y FESTIVOS_MODO=api, nager.",
+          "description": "FR-027 · RN-28 · spec 013. En Newman (FESTIVOS_MODO=local) la fuente es calculo-local; con red y FESTIVOS_MODO=api, nager. Los 502 / 503 / 504 del proveedor se prueban en Jest con fetch simulado (tests/*/festivos*).",
           "item": [
             {
               "name": "200 · festivos de 2026 (incluye Navidad)",
@@ -5142,6 +5142,58 @@
                     "exec": [
                       "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
                       "pm.test('error.code = TOKEN_REQUERIDO', () => pm.expect(pm.response.json().error.code).to.eql('TOKEN_REQUERIDO'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 · respaldo=local acepta el cálculo local (spec 013)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenRecepcion}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/festivos?anio=2026&respaldo=local"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                      "pm.test('ok = true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+                      "const d = pm.response.json().data;",
+                      "pm.test('errorProveedor presente (null si el proveedor respondió)', () => pm.expect(d).to.have.property('errorProveedor'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "422 · respaldo con un valor no permitido (spec 013)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{tokenAdmin}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/citas/festivos?anio=2026&respaldo=siempre"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                      "pm.test('error.code = VALIDACION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDACION'));"
                     ]
                   }
                 }
