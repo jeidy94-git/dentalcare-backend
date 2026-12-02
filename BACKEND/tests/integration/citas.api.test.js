@@ -19,8 +19,9 @@ const ADMIN = bearer(USUARIOS.ADMINISTRADOR);
 const RECEPCION = bearer(USUARIOS.RECEPCIONISTA);
 const PACIENTE = bearer(USUARIOS.PACIENTE);
 const LUNES = proximoDiaHabil(1);
-const MARTES = proximoDiaHabil(2);
-const MIERCOLES = proximoDiaHabil(3);
+// Encadenadas: LUNES < MARTES < MIERCOLES aunque hoy sea martes o miércoles (HU-57 esc.2 y HU-59 usan rangos desde LUNES).
+const MARTES = proximoDiaHabil(2, { despuesDe: LUNES });
+const MIERCOLES = proximoDiaHabil(3, { despuesDe: MARTES });
 
 const api = {
     get: (url, auth = RECEPCION) => request(app).get(`/api/v1${url}`).set(...auth),
